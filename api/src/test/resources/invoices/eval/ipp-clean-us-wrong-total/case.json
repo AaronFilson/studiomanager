@@ -1,0 +1,8 @@
+{
+  "source": "drew-ipp-benchmark",
+  "sourcePath": "corpus/v1/documents/clean-us-overpaid-invoice.pdf",
+  "license": "CC-BY-4.0",
+  "attribution": "InvoiceParser Pro, Invoice Extraction Benchmark v1 (https://github.com/DrewKraken/invoice-extraction-benchmark)",
+  "split": "test",
+  "tags": ["public", "digital-pdf", "wrong-total", "should-flag"]
+}

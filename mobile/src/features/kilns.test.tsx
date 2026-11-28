@@ -157,4 +157,70 @@ describe('kilns', () => {
     expect(calls.some((c) => c.path.includes('/firings'))).toBe(false);
     expect(calls.some((c) => c.path.includes('/queue'))).toBe(false);
   });
+
+  it('renders imported controller telemetry badges and temperature curve in the firing log', async () => {
+    const loggedFiring = {
+      id: 'f9',
+      kilnId: 'k1',
+      kilnName: 'Skutt 1027',
+      kind: 'GLAZE' as const,
+      cone: '6',
+      status: 'COMPLETE' as const,
+      createdAt: '2026-11-21T06:00:00Z',
+      pieceCount: 8,
+      version: 3,
+      peakTemp: 2232,
+      tempUnit: 'F' as const,
+      durationMinutes: 555,
+      logSource: 'GENESIS' as const,
+      errorCode: 'E-1',
+      temperatureCurve: [
+        { elapsedMinutes: 0, temp: 72, setpoint: 72 },
+        { elapsedMinutes: 240, temp: 1450, setpoint: 1460 },
+        { elapsedMinutes: 510, temp: 2232, setpoint: 2232 },
+        { elapsedMinutes: 555, temp: 1810 },
+      ],
+      notes: 'Imported Bartlett controller CSV',
+    };
+    const emptyStringsFiring = {
+      id: 'f10',
+      kilnId: 'k1',
+      kilnName: 'Skutt 1027',
+      kind: 'BISQUE' as const,
+      status: 'COMPLETE' as const,
+      createdAt: '2026-11-20T06:00:00Z',
+      pieceCount: 4,
+      version: 1,
+      peakTemp: 1945,
+      tempUnit: 'F' as const,
+      errorCode: '',
+      notes: '',
+    };
+    stubApi({
+      'GET /api/v1/studios/:studioId/me/permissions': {
+        role: 'STAFF',
+        roleName: 'Kiln tech',
+        permissions: ['kilns.read', 'firings.manage'],
+        duties: [],
+      },
+      'GET /api/v1/studios/:studioId/kilns': [kiln],
+      'GET /api/v1/studios/:studioId/kilns/:kilnId/firings': capped(
+        [loggedFiring, emptyStringsFiring],
+        false,
+        500,
+      ),
+      'GET /api/v1/studios/:studioId/kilns/:kilnId/queue': capped([], false, 1000),
+    });
+
+    await renderWithQueries(<KilnDetail studioId="s1" kilnId="k1" />);
+    expect(await screen.findByText('2232 °F')).toBeOnTheScreen();
+    expect(screen.getByText('1945 °F')).toBeOnTheScreen();
+    expect(screen.getByText('9h 15m')).toBeOnTheScreen();
+    expect(screen.getByText('Genesis')).toBeOnTheScreen();
+    expect(screen.getByText('Error: E-1')).toBeOnTheScreen();
+    expect(
+      screen.getByLabelText('Firing temperature curve peaking at 2232 °F over 9h 15m'),
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Curve: 72 °F → peak 2232 °F')).toBeOnTheScreen();
+  });
 });

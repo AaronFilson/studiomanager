@@ -12,7 +12,7 @@ PNPM_VERSION="12.14.0"
 # Picks a JDK 25: STUDIOMANAGER_JDK, then a JAVA_HOME that already is 25+, then common local installs.
 use_jdk_25() {
     local candidate
-    for candidate in "${STUDIOMANAGER_JDK:-}" "${JAVA_HOME:-}" /d/IntelliJ\ IDEA\ */jbr "/c/Program Files/JetBrains/"*/jbr /Library/Java/JavaVirtualMachines/*/Contents/Home /usr/lib/jvm/*; do
+    for candidate in "${STUDIOMANAGER_JDK:-}" "${JAVA_HOME:-}" /d/IntelliJ\ IDEA\ */jbr /mnt/d/IntelliJ\ IDEA\ */jbr "/c/Program Files/JetBrains/"*/jbr "/mnt/c/Program Files/JetBrains/"*/jbr /Library/Java/JavaVirtualMachines/*/Contents/Home /usr/lib/jvm/*; do
         [[ -n "$candidate" && -x "$candidate/bin/java" ]] || continue
         local major
         major="$("$candidate/bin/java" -XshowSettings:properties -version 2>&1 \

@@ -24,7 +24,10 @@ import { useId, useState } from 'react';
 
 import { CappedNote } from '../../../../components/CappedNote';
 import { ErrorMessage } from '../../../../components/ErrorMessage';
+import { HelpButton, HintTooltip } from '../../../../components/HelpCenter';
+import { Icon } from '../../../../components/Icons';
 import { formatDate, formatDateTime } from '../../../../labels';
+import { useUiVariant } from '../../../../uiVariant';
 
 const logSourceOptions: { value: KilnLogSource; label: string }[] = [
   { value: 'GENESIS', label: 'Genesis (unverified)' },
@@ -56,8 +59,12 @@ export const Route = createFileRoute('/studios/$studioId/kilns/$kilnId')({
   component: KilnPage,
 });
 
+type KilnDetailTab = 'load' | 'history' | 'import' | 'status';
+
 function KilnPage() {
   const { studioId, kilnId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
+  const [tab, setTab] = useState<KilnDetailTab>('load');
   const kilns = useQuery(listKilnsOptions({ path: { studioId } }));
   const firings = useQuery(listKilnFiringsOptions({ path: { studioId, kilnId } }));
 
@@ -73,88 +80,255 @@ function KilnPage() {
   }
   const open = firings.data?.items.find((f) => f.status === 'LOADING' || f.status === 'FIRING');
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <p>
+          <Link to="/studios/$studioId/kilns" params={{ studioId }}>
+            ← All kilns
+          </Link>
+        </p>
+        <h1>{kiln.name}</h1>
+        <dl className="facts">
+          <dt>Firings</dt>
+          <dd>{kiln.totalFirings}</dd>
+          {kiln.maxPiecesPerMember && (
+            <>
+              <dt>Per member</dt>
+              <dd>at most {kiln.maxPiecesPerMember} pieces per load</dd>
+            </>
+          )}
+          <dt>Status</dt>
+          <dd>{kiln.available ? 'In service' : `Out of service: ${kiln.downReason ?? ''}`}</dd>
+        </dl>
+        {firings.isPending ? (
+          <p>Loading firings…</p>
+        ) : firings.isError ? (
+          <ErrorMessage error={firings.error} />
+        ) : open ? (
+          <OpenFiring key={`firing-${open.id}`} studioId={studioId} firingId={open.id} />
+        ) : (
+          <LoadForm key={`load-${kiln.id}`} studioId={studioId} kiln={kiln} />
+        )}
+        <ImportKilnLog
+          key={`import-${kiln.id}`}
+          studioId={studioId}
+          kilnId={kiln.id}
+          firings={firings.data?.items ?? []}
+        />
+        <Availability key={`avail-${kiln.id}`} studioId={studioId} kiln={kiln} />
+        <p>
+          <Link to="/studios/$studioId/maintenance" params={{ studioId }} hash={kiln.id}>
+            Maintenance tasks and history for this kiln
+          </Link>
+        </p>
+        <section className="stack" aria-label="Firing log">
+          <h2>Firing log</h2>
+          {firings.isSuccess && firings.data.items.length === 0 && <p>No firings yet.</p>}
+          <CappedNote list={firings.data} noun="firings" findTheRest={FROM_THE_EXPORT} />
+          <ol className="timeline">
+            {firings.data?.items.map((firing) => (
+              <li key={firing.id} className="firing-entry">
+                <div>
+                  <strong>{firing.kind === 'BISQUE' ? 'Bisque' : 'Glaze'}</strong>
+                  {firing.cone && ` · cone ${firing.cone}`} · {firing.pieceCount} pieces · {firing.status.toLowerCase()} ·{' '}
+                  {formatDateTime(firing.createdAt)}
+                </div>
+                {(firing.peakTemp !== undefined ||
+                  firing.durationMinutes !== undefined ||
+                  firing.errorCode ||
+                  firing.logSource) && (
+                  <div className="telemetry-badges">
+                    {firing.peakTemp !== undefined && (
+                      <span className="telemetry-pill">{formatTemp(firing.peakTemp, firing.tempUnit)}</span>
+                    )}
+                    {firing.durationMinutes !== undefined && (
+                      <span className="telemetry-pill">{formatDuration(firing.durationMinutes)}</span>
+                    )}
+                    {firing.logSource && <span className="telemetry-pill">{logSourceBadges[firing.logSource]}</span>}
+                    {firing.errorCode && <span className="telemetry-pill warning">Error: {firing.errorCode}</span>}
+                  </div>
+                )}
+                {firing.temperatureCurve && firing.temperatureCurve.length >= 2 && (
+                  <FiringCurveChart
+                    curve={firing.temperatureCurve}
+                    tempUnit={firing.tempUnit}
+                    peakTemp={firing.peakTemp}
+                    durationMinutes={firing.durationMinutes}
+                    compact
+                  />
+                )}
+                {firing.notes && <div className="badge">{firing.notes}</div>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
-      <p>
-        <Link to="/studios/$studioId/kilns" params={{ studioId }}>
+      <div className="wb-between">
+        <Link to="/studios/$studioId/kilns" params={{ studioId }} className="wb-switch-link">
           ← All kilns
         </Link>
-      </p>
-      <h1>{kiln.name}</h1>
-      <dl className="facts">
-        <dt>Firings</dt>
-        <dd>{kiln.totalFirings}</dd>
-        {kiln.maxPiecesPerMember && (
-          <>
-            <dt>Per member</dt>
-            <dd>at most {kiln.maxPiecesPerMember} pieces per load</dd>
-          </>
-        )}
-        <dt>Status</dt>
-        <dd>{kiln.available ? 'In service' : `Out of service: ${kiln.downReason ?? ''}`}</dd>
-      </dl>
-      {firings.isPending ? (
-        <p>Loading firings…</p>
-      ) : firings.isError ? (
-        <ErrorMessage error={firings.error} />
-      ) : open ? (
-        <OpenFiring key={`firing-${open.id}`} studioId={studioId} firingId={open.id} />
-      ) : (
-        <LoadForm key={`load-${kiln.id}`} studioId={studioId} kiln={kiln} />
-      )}
-      <ImportKilnLog
-        key={`import-${kiln.id}`}
-        studioId={studioId}
-        kilnId={kiln.id}
-        firings={firings.data?.items ?? []}
-      />
-      <Availability key={`avail-${kiln.id}`} studioId={studioId} kiln={kiln} />
-      <p>
-        <Link to="/studios/$studioId/maintenance" params={{ studioId }} hash={kiln.id}>
-          Maintenance tasks and history for this kiln
+        <Link
+          to="/studios/$studioId/maintenance"
+          params={{ studioId }}
+          hash={kiln.id}
+          className="wb-link-pill"
+          title="Open element, thermocouple & service schedules for this kiln"
+        >
+          <Icon name="wrench" size={14} />
+          Maintenance &amp; element care
         </Link>
-      </p>
-      <section className="stack" aria-label="Firing log">
-        <h2>Firing log</h2>
-        {firings.isSuccess && firings.data.items.length === 0 && <p>No firings yet.</p>}
-        <CappedNote list={firings.data} noun="firings" findTheRest={FROM_THE_EXPORT} />
-        <ol className="timeline">
-          {firings.data?.items.map((firing) => (
-            <li key={firing.id} className="firing-entry">
-              <div>
-                <strong>{firing.kind === 'BISQUE' ? 'Bisque' : 'Glaze'}</strong>
-                {firing.cone && ` · cone ${firing.cone}`} · {firing.pieceCount} pieces · {firing.status.toLowerCase()} ·{' '}
-                {formatDateTime(firing.createdAt)}
-              </div>
-              {(firing.peakTemp !== undefined ||
-                firing.durationMinutes !== undefined ||
-                firing.errorCode ||
-                firing.logSource) && (
-                <div className="telemetry-badges">
-                  {firing.peakTemp !== undefined && (
-                    <span className="telemetry-pill">{formatTemp(firing.peakTemp, firing.tempUnit)}</span>
-                  )}
-                  {firing.durationMinutes !== undefined && (
-                    <span className="telemetry-pill">{formatDuration(firing.durationMinutes)}</span>
-                  )}
-                  {firing.logSource && <span className="telemetry-pill">{logSourceBadges[firing.logSource]}</span>}
-                  {firing.errorCode && <span className="telemetry-pill warning">Error: {firing.errorCode}</span>}
+      </div>
+
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>{kiln.name}</h1>
+            <HelpButton topic="kilns.loading" label="Kiln loading, firing & logs" />
+          </div>
+          <p className="badge">
+            {kiln.totalFirings} total firings
+            {kiln.maxPiecesPerMember
+              ? ` · Per-member load cap: ${String(kiln.maxPiecesPerMember)} pieces`
+              : ' · No per-member cap'}
+          </p>
+        </div>
+        <span className={kiln.available ? 'wb-pill' : 'wb-pill warning'}>
+          <span className={kiln.available ? 'wb-dot active' : 'wb-dot danger'} />
+          {kiln.available ? 'In service' : `Out of service: ${kiln.downReason ?? ''}`}
+        </span>
+      </div>
+
+      <div className="wb-tabs" role="tablist" aria-label="Kiln workspace">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'load'}
+          className={tab === 'load' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('load')}
+        >
+          <Icon name="flame" size={16} />
+          {open ? 'Active firing' : 'Load kiln'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          className={tab === 'history' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('history')}
+        >
+          <Icon name="activity" size={16} />
+          Firing log ({firings.data?.items.length ?? 0})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'import'}
+          className={tab === 'import' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('import')}
+        >
+          <Icon name="upload" size={16} />
+          Import controller CSV
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'status'}
+          className={tab === 'status' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('status')}
+        >
+          <Icon name="wrench" size={16} />
+          Service status
+        </button>
+      </div>
+
+      {tab === 'load' &&
+        (firings.isPending ? (
+          <p>Loading firings…</p>
+        ) : firings.isError ? (
+          <ErrorMessage error={firings.error} />
+        ) : open ? (
+          <OpenFiring key={`firing-${open.id}`} studioId={studioId} firingId={open.id} />
+        ) : (
+          <LoadForm key={`load-${kiln.id}`} studioId={studioId} kiln={kiln} showQuickCones />
+        ))}
+
+      {tab === 'history' && (
+        <section className="card stack" aria-label="Firing log">
+          <div className="wb-between">
+            <h2>Firing log</h2>
+            <HelpButton topic="kilns.logs" label="Firing logs & temperature curves" />
+          </div>
+          {firings.isSuccess && firings.data.items.length === 0 && <p>No firings yet.</p>}
+          <CappedNote list={firings.data} noun="firings" findTheRest={FROM_THE_EXPORT} />
+          <ol className="timeline">
+            {firings.data?.items.map((firing) => (
+              <li key={firing.id} className="firing-entry">
+                <div>
+                  <strong>{firing.kind === 'BISQUE' ? 'Bisque' : 'Glaze'}</strong>
+                  {firing.cone && ` · cone ${firing.cone}`} · {firing.pieceCount} pieces · {firing.status.toLowerCase()} ·{' '}
+                  {formatDateTime(firing.createdAt)}
                 </div>
-              )}
-              {firing.temperatureCurve && firing.temperatureCurve.length >= 2 && (
-                <FiringCurveChart
-                  curve={firing.temperatureCurve}
-                  tempUnit={firing.tempUnit}
-                  peakTemp={firing.peakTemp}
-                  durationMinutes={firing.durationMinutes}
-                  compact
-                />
-              )}
-              {firing.notes && <div className="badge">{firing.notes}</div>}
-            </li>
-          ))}
-        </ol>
-      </section>
+                {(firing.peakTemp !== undefined ||
+                  firing.durationMinutes !== undefined ||
+                  firing.errorCode ||
+                  firing.logSource) && (
+                  <div className="telemetry-badges">
+                    {firing.peakTemp !== undefined && (
+                      <span className="telemetry-pill">{formatTemp(firing.peakTemp, firing.tempUnit)}</span>
+                    )}
+                    {firing.durationMinutes !== undefined && (
+                      <span className="telemetry-pill">{formatDuration(firing.durationMinutes)}</span>
+                    )}
+                    {firing.logSource && <span className="telemetry-pill">{logSourceBadges[firing.logSource]}</span>}
+                    {firing.errorCode && <span className="telemetry-pill warning">Error: {firing.errorCode}</span>}
+                  </div>
+                )}
+                {firing.temperatureCurve && firing.temperatureCurve.length >= 2 && (
+                  <FiringCurveChart
+                    curve={firing.temperatureCurve}
+                    tempUnit={firing.tempUnit}
+                    peakTemp={firing.peakTemp}
+                    durationMinutes={firing.durationMinutes}
+                    compact
+                  />
+                )}
+                {firing.notes && <div className="badge">{firing.notes}</div>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {tab === 'import' && (
+        <div className="stack">
+          <div className="wb-between">
+            <span className="badge">Upload Genesis, TAP, or generic controller CSV files to inspect curves.</span>
+            <HelpButton topic="kilns.logs" label="Importing controller logs" />
+          </div>
+          <ImportKilnLog
+            key={`import-${kiln.id}`}
+            studioId={studioId}
+            kilnId={kiln.id}
+            firings={firings.data?.items ?? []}
+          />
+        </div>
+      )}
+
+      {tab === 'status' && (
+        <div className="stack">
+          <div className="wb-between">
+            <span className="badge">Take the kiln out of service during repairs so staff don&apos;t load it.</span>
+            <HelpButton topic="kilns.care" label="Out-of-service & element care" />
+          </div>
+          <Availability key={`avail-${kiln.id}`} studioId={studioId} kiln={kiln} />
+        </div>
+      )}
     </div>
   );
 }
@@ -605,7 +779,15 @@ function ImportKilnLog({
   );
 }
 
-function LoadForm({ studioId, kiln }: { studioId: string; kiln: Kiln }) {
+function LoadForm({
+  studioId,
+  kiln,
+  showQuickCones = false,
+}: {
+  studioId: string;
+  kiln: Kiln;
+  showQuickCones?: boolean;
+}) {
   const id = useId();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<FiringKind>('BISQUE');
@@ -635,7 +817,15 @@ function LoadForm({ studioId, kiln }: { studioId: string; kiln: Kiln }) {
 
   return (
     <section className="card stack" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Load the kiln</h2>
+      <div className="wb-between">
+        <h2 id={`${id}-title`}>Load the kiln</h2>
+        {showQuickCones && (
+          <HintTooltip
+            term="Fill from the queue"
+            explanation="Automatically ticks the longest-waiting pots while respecting your per-member load cap."
+          />
+        )}
+      </div>
       {!kiln.available && <p className="error">This kiln is out of service.</p>}
       <div className="row">
         <div className="field">
@@ -656,6 +846,21 @@ function LoadForm({ studioId, kiln }: { studioId: string; kiln: Kiln }) {
           <label htmlFor={`${id}-cone`}>Cone</label>
           <input id={`${id}-cone`} maxLength={10} value={cone} onChange={(e) => setCone(e.target.value)} />
         </div>
+        {showQuickCones && (
+          <div className="wb-stage-pills" aria-label="Common cones">
+            {(kind === 'BISQUE' ? ['06', '04'] : ['05', '5', '6', '10']).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className={cone === preset ? 'wb-filter-pill active' : 'wb-filter-pill'}
+                title={`Set cone to ${preset}`}
+                onClick={() => setCone(preset)}
+              >
+                Cone {preset}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {queue.isError && <ErrorMessage error={queue.error} />}
       {queue.isSuccess && queue.data.items.length === 0 && <p>Nothing is waiting for a {kind.toLowerCase()} firing.</p>}

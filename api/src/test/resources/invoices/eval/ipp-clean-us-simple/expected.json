@@ -1,0 +1,56 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Acme Industrial Supply Co",
+  "invoiceNumber": "ACM-100145",
+  "orderNumber": "PO-55210",
+  "invoiceDate": "2024-03-12",
+  "invoiceDatePrinted": "03/12/2024",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "346.50",
+  "shipping": "",
+  "tax": "25.99",
+  "total": "372.49",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Industrial grade bolts, 1/2-inch x 2-inch (pack of 100)",
+      "sku": "",
+      "quantity": "4",
+      "unit": "",
+      "unitPrice": "48.50",
+      "lineTotal": "194.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Heavy-duty steel washers (pack of 200)",
+      "sku": "",
+      "quantity": "2",
+      "unit": "",
+      "unitPrice": "32.00",
+      "lineTotal": "64.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Threadlocker adhesive, blue, 10ml",
+      "sku": "",
+      "quantity": "6",
+      "unit": "",
+      "unitPrice": "14.75",
+      "lineTotal": "88.50",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

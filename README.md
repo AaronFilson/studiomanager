@@ -61,13 +61,13 @@ flowchart LR
 
   subgraph Identity
     entra["Microsoft Entra<br/>External ID"]
-    bridge["GitHub sign-in bridge<br/>(auth/, optional)"]
+    bridge["Auth & MCP OAuth bridge<br/>(auth/, optional)"]
   end
 
   subgraph API["API: Spring Boot 4.1, Java 25, Spring Modulith (Azure Container Apps)"]
     direction TB
     rest["REST, generated from OpenAPI"]
-    mcp["MCP endpoint<br/>personal API tokens"]
+    mcp["MCP endpoint<br/>API tokens & OAuth 2.1"]
     modules["Modules: studio, access, piece, kiln, schedule,<br/>ledger, supplies, maintenance, glaze, invoice,<br/>proposal, notify, webhook, apitoken, admin, demo"]
     outbox["Event publication registry<br/>(transactional outbox)"]
     rest --> modules
@@ -93,6 +93,7 @@ flowchart LR
   assistant --> mcp
   web -. sign in .-> entra
   mobile -. sign in .-> entra
+  assistant -. OAuth 2.1 .-> bridge
   entra -. GitHub .-> bridge
   web -. upload / read by signed URL .-> blob
   modules --> pg
@@ -138,11 +139,14 @@ flowchart LR
 - **Outbox for side effects.** Email, webhooks and the Kafka stream go through Spring Modulith's
   event publication registry, so nothing is sent for work that rolled back and nothing is lost
   when a send fails ([ADR 11](docs/adr/0011-transactional-outbox-for-email.md),
-  [14](docs/adr/0014-outbound-webhooks.md), [15](docs/adr/0015-event-streaming-to-kafka.md)).
+  [14](docs/adr/0014-outbound-webhooks.md), [15](docs/adr/0015-event-streaming-to-kafka.md);
+  AsyncAPI 3.0 contract in [`studio-events.yaml`](docs/asyncapi/studio-events.yaml)).
 - **MCP with propose and approve.** The MCP endpoint runs on the official MCP Java SDK
   ([ADR 22](docs/adr/0022-mcp-on-the-official-sdk.md)). Assistants sign in with personal API
-  tokens ([ADR 19](docs/adr/0019-personal-api-tokens.md)). A change an assistant proposes waits as
-  a pending action, and approving it runs the normal service call as the person who approved.
+  tokens ([ADR 19](docs/adr/0019-personal-api-tokens.md)) or audience-bound MCP OAuth 2.1 tokens
+  ([ADR 26](docs/adr/0026-mcp-oauth.md)). Each caller sees only the tools their live studio
+  permissions and scopes allow, and proposed changes wait as pending actions until a person
+  approves.
 - **Invoice readers** sit behind one interface: Claude on the studio's own key, and the
   platform's Azure Document Intelligence and Google Document AI, which the admin turns on per
   studio under page caps. Google is reached keylessly from Azure by workload identity federation
@@ -151,8 +155,9 @@ flowchart LR
   ([ADR 18](docs/adr/0018-invoice-readers.md), [24](docs/adr/0024-platform-admin-and-live-settings.md),
   [plan 24](docs/planning/24-invoice-reading-upgrade-plan.md)).
 - **Identity** comes from Microsoft Entra External ID; the API is a plain OAuth resource server
-  ([ADR 7](docs/adr/0007-identity-with-entra-external-id.md)). A small bridge app adds GitHub
-  sign-in ([ADR 20](docs/adr/0020-github-sign-in-bridge.md)).
+  ([ADR 7](docs/adr/0007-identity-with-entra-external-id.md)). A small Spring Authorization Server
+  bridge adds GitHub sign-in ([ADR 20](docs/adr/0020-github-sign-in-bridge.md)) and MCP OAuth 2.1
+  ([ADR 26](docs/adr/0026-mcp-oauth.md)).
 - **No passwords or service keys.** The API reaches Postgres through its managed identity, and
   studios' own AI keys are stored encrypted under a key Terraform generates. Migrations run
   as a separate job under a separate identity
@@ -168,8 +173,11 @@ flowchart LR
   **NullAway** runs through it in JSpecify mode. Every javac lint and Error Prone warning fails the
   build (`-Werror`). Test code is compiled without Error Prone.
 - **Spotless** with google-java-format; the Gradle build checks it.
-- **Testcontainers integration tests** against real PostgreSQL and Kafka, run in CI.
-- **CodeQL** on pushes, pull requests and weekly; **Dependabot** for updates.
+- **Testcontainers integration tests** against real PostgreSQL and Kafka, **jqwik** property-based
+  tests with shrinking (ledger journal invariants, firing fees, glaze batch math), and
+  **Playwright** end-to-end smoke and webhook specs.
+- **CodeQL** on pushes, pull requests and weekly; **Dependabot** for updates; STRIDE
+  [threat model](docs/security/threat-model.md) and [security policy](SECURITY.md).
 - **Terraform** is checked in CI (fmt, validate, `terraform test`, TFLint) and planned on PRs.
 - **ADRs** record each decision: [docs/adr](docs/adr).
 - **Web and mobile:** CI type-checks, lints, tests and builds them, and fails if the generated
@@ -180,7 +188,7 @@ flowchart LR
 | Path | What |
 |---|---|
 | [`api/`](api) | Spring Boot 4.1 on Java 25: Spring Modulith, PostgreSQL 18, Flyway, Hibernate |
-| [`auth/`](auth) | The GitHub sign-in bridge |
+| [`auth/`](auth) | GitHub OIDC sign-in bridge and MCP OAuth 2.1 authorization server |
 | [`packages/api-client/`](packages/api-client) | Generated TypeScript client, permission helpers, and TanStack Query options |
 | [`packages/glaze-chemistry/`](packages/glaze-chemistry) | Shared offline UMF, cone-band limits, and slurry SG calculator |
 | [`web/`](web) | React 19, Vite, TanStack Router and Query, MSAL |

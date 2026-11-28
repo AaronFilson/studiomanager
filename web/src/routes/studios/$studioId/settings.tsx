@@ -23,30 +23,128 @@ import { type SubmitEvent, useId, useState } from 'react';
 import { AiKeyCard } from '../../../components/AiKeyCard';
 import { ApiTokensCard } from '../../../components/ApiTokensCard';
 import { ErrorMessage, errorText } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { triggerOpenWizard } from '../../../components/StudioSetupWizard';
 import { feeRuleTypeLabel, feeUnitLabel, roundingLabel } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/settings')({
   component: SettingsPage,
 });
 
+type SettingsTab = 'fees' | 'tax' | 'keys' | 'export';
+
 function SettingsPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
+  const [tab, setTab] = useState<SettingsTab>('fees');
   const { data: studio } = useSuspenseQuery(getStudioOptions({ path: { studioId } }));
   const { can } = useCan(studioId);
   const fees = useQuery(getFeeScheduleOptions({ path: { studioId } }));
   const policy = useQuery(getPiecePolicyOptions({ path: { studioId } }));
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Settings</h1>
+        {fees.isError && <ErrorMessage error={fees.error} />}
+        {fees.isSuccess && <FeeForm key={fees.data.version} studio={studio} current={fees.data} />}
+        {policy.isError && <ErrorMessage error={policy.error} />}
+        {policy.isSuccess && <HoldForm key={policy.data.holdDays} studioId={studioId} holdDays={policy.data.holdDays} />}
+        <TaxForm studioId={studioId} />
+        <ApiTokensCard studioId={studioId} />
+        {can('studio.ai_key.manage') && <AiKeyCard studioId={studioId} />}
+        {can('studio.export') && <ExportCard studioId={studioId} />}
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
-      <h1>Settings</h1>
-      {fees.isError && <ErrorMessage error={fees.error} />}
-      {fees.isSuccess && <FeeForm key={fees.data.version} studio={studio} current={fees.data} />}
-      {policy.isError && <ErrorMessage error={policy.error} />}
-      {policy.isSuccess && <HoldForm key={policy.data.holdDays} studioId={studioId} holdDays={policy.data.holdDays} />}
-      <TaxForm studioId={studioId} />
-      <ApiTokensCard studioId={studioId} />
-      {can('studio.ai_key.manage') && <AiKeyCard studioId={studioId} />}
-      {can('studio.export') && <ExportCard studioId={studioId} />}
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Settings</h1>
+            <HelpButton topic="admin.settings" label="Firing fees, pickup policy, keys & data export" />
+          </div>
+          <p className="badge">Studio-wide firing pricing, ready-shelf hold days, tax rates, integrations, and backups.</p>
+        </div>
+        <button
+          type="button"
+          className="wb-btn-icon"
+          title="Walk through firing fee presets, kilns, clay & invites step by step"
+          onClick={triggerOpenWizard}
+        >
+          <Icon name="compass" size={16} />
+          Guided Setup Wizard
+        </button>
+      </div>
+
+      <div className="wb-tabs" role="tablist" aria-label="Settings sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'fees'}
+          className={tab === 'fees' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('fees')}
+        >
+          <Icon name="pottery" size={16} />
+          Firing fees &amp; pickup
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'tax'}
+          className={tab === 'tax' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('tax')}
+        >
+          <Icon name="receipt" size={16} />
+          Sales tax
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'keys'}
+          className={tab === 'keys' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('keys')}
+        >
+          <Icon name="shield" size={16} />
+          API &amp; AI keys
+        </button>
+        {can('studio.export') && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'export'}
+            className={tab === 'export' ? 'wb-tab active' : 'wb-tab'}
+            onClick={() => setTab('export')}
+          >
+            <Icon name="upload" size={16} />
+            Data export
+          </button>
+        )}
+      </div>
+
+      {tab === 'fees' && (
+        <div className="stack">
+          {fees.isError && <ErrorMessage error={fees.error} />}
+          {fees.isSuccess && <FeeForm key={fees.data.version} studio={studio} current={fees.data} />}
+          {policy.isError && <ErrorMessage error={policy.error} />}
+          {policy.isSuccess && <HoldForm key={policy.data.holdDays} studioId={studioId} holdDays={policy.data.holdDays} />}
+        </div>
+      )}
+
+      {tab === 'tax' && <TaxForm studioId={studioId} />}
+
+      {tab === 'keys' && (
+        <div className="stack">
+          <ApiTokensCard studioId={studioId} />
+          {can('studio.ai_key.manage') && <AiKeyCard studioId={studioId} />}
+        </div>
+      )}
+
+      {tab === 'export' && can('studio.export') && <ExportCard studioId={studioId} />}
     </div>
   );
 }

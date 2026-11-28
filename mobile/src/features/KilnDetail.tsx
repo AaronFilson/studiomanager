@@ -7,10 +7,13 @@ import {
   getFiringQueryKey,
   getKilnQueueOptions,
   type Kiln,
+  type KilnLogSource,
   listKilnFiringsOptions,
   listKilnsOptions,
   loadKilnMutation,
   setKilnAvailabilityMutation,
+  type TemperaturePoint,
+  type TemperatureUnit,
   transitionFiringMutation,
   useCan,
 } from '@studiomanager/api-client';
@@ -20,6 +23,27 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 
 import { formatDate, formatDateTime, kilnTypeLabel } from '../labels';
 import { Badge, Body, Button, Card, ErrorText, Field, Loading, SectionTitle, Title } from '../ui';
+
+const logSourceBadges: Record<KilnLogSource, string> = {
+  GENESIS: 'Genesis',
+  TAP: 'TAP',
+  OTHER: 'Other log',
+};
+
+function formatDuration(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes));
+  if (total < 60) {
+    return `${String(total)}m`;
+  }
+  const hours = Math.floor(total / 60);
+  const rem = total % 60;
+  return rem === 0 ? `${String(hours)}h` : `${String(hours)}h ${String(rem)}m`;
+}
+
+function formatTemp(value: number, unit?: TemperatureUnit): string {
+  const rounded = Number.isInteger(value) ? String(value) : value.toFixed(1);
+  return `${rounded} °${unit ?? 'F'}`;
+}
 
 /** Kiln operations: load from queue, start/unload/cancel firing, availability, and firing log. */
 export function KilnDetail({ studioId, kilnId }: { studioId: string; kilnId: string }) {
@@ -98,7 +122,30 @@ export function KilnDetail({ studioId, kilnId }: { studioId: string; kilnId: str
                 {firing.status.toLowerCase()}
               </Body>
               <Body muted>{formatDateTime(firing.createdAt)}</Body>
-              {firing.notes && <Body muted>{firing.notes}</Body>}
+              {(firing.peakTemp !== undefined ||
+                firing.durationMinutes !== undefined ||
+                Boolean(firing.logSource) ||
+                Boolean(firing.errorCode)) && (
+                <View style={styles.badges}>
+                  {firing.peakTemp !== undefined ? (
+                    <Badge>{formatTemp(firing.peakTemp, firing.tempUnit)}</Badge>
+                  ) : null}
+                  {firing.durationMinutes !== undefined ? (
+                    <Badge>{formatDuration(firing.durationMinutes)}</Badge>
+                  ) : null}
+                  {firing.logSource ? <Badge>{logSourceBadges[firing.logSource]}</Badge> : null}
+                  {firing.errorCode ? <Badge warning>Error: {firing.errorCode}</Badge> : null}
+                </View>
+              )}
+              {firing.temperatureCurve && firing.temperatureCurve.length >= 2 ? (
+                <FiringCurveSparkline
+                  curve={firing.temperatureCurve}
+                  tempUnit={firing.tempUnit}
+                  peakTemp={firing.peakTemp}
+                  durationMinutes={firing.durationMinutes}
+                />
+              ) : null}
+              {firing.notes ? <Body muted>{firing.notes}</Body> : null}
             </View>
           ))}
         </Card>
@@ -320,6 +367,78 @@ function AvailabilityCard({ studioId, kiln }: { studioId: string; kiln: Kiln }) 
   );
 }
 
+function FiringCurveSparkline({
+  curve,
+  tempUnit,
+  peakTemp,
+  durationMinutes,
+}: {
+  curve: TemperaturePoint[];
+  tempUnit?: TemperatureUnit;
+  peakTemp?: number;
+  durationMinutes?: number;
+}) {
+  const first = curve[0];
+  const last = curve[curve.length - 1];
+  if (!first || !last || curve.length < 2) {
+    return null;
+  }
+  const maxBars = 24;
+  const sampled: TemperaturePoint[] =
+    curve.length <= maxBars
+      ? curve
+      : Array.from({ length: maxBars }, (_, i) => {
+          const idx = Math.round((i * (curve.length - 1)) / (maxBars - 1));
+          return curve[idx] ?? first;
+        });
+
+  let minTemp = first.temp;
+  let maxTemp = first.temp;
+  for (const pt of curve) {
+    if (pt.temp < minTemp) minTemp = pt.temp;
+    if (pt.temp > maxTemp) maxTemp = pt.temp;
+  }
+  let peakSampleIdx = 0;
+  for (let i = 1; i < sampled.length; i += 1) {
+    const candidate = sampled[i];
+    const currentPeak = sampled[peakSampleIdx];
+    if (candidate && currentPeak && candidate.temp > currentPeak.temp) {
+      peakSampleIdx = i;
+    }
+  }
+  const span = Math.max(maxTemp - minTemp, 1);
+  const peakLabel = formatTemp(peakTemp ?? maxTemp, tempUnit);
+  const durLabel =
+    durationMinutes !== undefined
+      ? ` over ${formatDuration(durationMinutes)}`
+      : ` over ${formatDuration(Math.round(last.elapsedMinutes))}`;
+
+  return (
+    <View
+      accessible
+      accessibilityRole="summary"
+      accessibilityLabel={`Firing temperature curve peaking at ${peakLabel}${durLabel}`}
+      style={styles.curveWrap}
+    >
+      <View style={styles.curveBars}>
+        {sampled.map((pt, index) => {
+          const height = Math.max(3, Math.round(((pt.temp - minTemp) / span) * 28));
+          const isPeak = index === peakSampleIdx;
+          return (
+            <View
+              key={`${String(index)}-${String(pt.elapsedMinutes)}`}
+              style={[styles.curveBar, { height }, isPeak && styles.curveBarPeak]}
+            />
+          );
+        })}
+      </View>
+      <Body muted>
+        Curve: {formatTemp(first.temp, tempUnit)} → peak {peakLabel}
+      </Body>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { gap: 12, paddingBottom: 32 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -327,5 +446,9 @@ const styles = StyleSheet.create({
   group: { gap: 8 },
   queueRow: { gap: 4, paddingVertical: 6 },
   dimmed: { opacity: 0.55 },
-  logRow: { gap: 2, paddingVertical: 4 },
+  logRow: { gap: 4, paddingVertical: 6 },
+  curveWrap: { gap: 2, paddingVertical: 2 },
+  curveBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 30 },
+  curveBar: { width: 5, borderRadius: 2, backgroundColor: '#c4836a' },
+  curveBarPeak: { backgroundColor: '#9a4a2c' },
 });

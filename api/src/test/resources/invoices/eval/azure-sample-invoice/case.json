@@ -1,0 +1,8 @@
+{
+  "source": "azure-form-recognizer-samples",
+  "sourcePath": "curl/form-recognizer/sample-invoice.pdf",
+  "license": "MIT",
+  "attribution": "Microsoft Azure-Samples/cognitive-services-REST-api-samples (MIT)",
+  "split": "dev",
+  "tags": ["public", "digital-pdf", "amount-due", "previous-balance", "line-math-mismatch"]
+}

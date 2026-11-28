@@ -1,0 +1,47 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Foundry Metalworks",
+  "invoiceNumber": "FND-2024-04-0088",
+  "orderNumber": "",
+  "invoiceDate": "2024-04-18",
+  "invoiceDatePrinted": "04/18/2024",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "2598.00",
+  "shipping": "",
+  "tax": "146.88",
+  "total": "2594.88",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [
+    "Credit Applied -$150.00 reduces the total."
+  ],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Fabricated railing sections, 8 ft",
+      "sku": "",
+      "quantity": "6",
+      "unit": "",
+      "unitPrice": "385.00",
+      "lineTotal": "2310.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Installation hardware kit",
+      "sku": "",
+      "quantity": "6",
+      "unit": "",
+      "unitPrice": "48.00",
+      "lineTotal": "288.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

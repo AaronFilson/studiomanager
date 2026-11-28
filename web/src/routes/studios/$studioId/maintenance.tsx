@@ -22,10 +22,14 @@ import { useId, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage, errorText } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
 import { MaintenanceTaskRow } from '../../../components/MaintenanceTaskRow';
 import { PartsPicker } from '../../../components/PartsPicker';
 import { RecordPhotos } from '../../../components/RecordPhotos';
+import { WorkbenchModal } from '../../../components/WorkbenchModal';
 import { assetKindLabel, dutyLabel, formatDate, formatDateTime, formatMoney, scheduleText } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/maintenance')({
   component: MaintenancePage,
@@ -48,21 +52,85 @@ const duties: Duty[] = ['TECHNICIAN', 'MONITOR', 'WORK_EXCHANGE', 'VOLUNTEER_OFF
 /** Everything the studio looks after, kilns first, each with its recurring tasks and history. */
 function MaintenancePage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
+  const [addingAsset, setAddingAsset] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const assets = useQuery(listAssetsOptions({ path: { studioId } }));
+
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Maintenance</h1>
+        <p className="badge">
+          Kilns appear here by themselves. Add anything else that needs regular care: the pug mill, clay trap, spray booth
+          filters, fire extinguishers, the roof.
+        </p>
+        <OpenProblems studioId={studioId} />
+        {assets.isPending && <p>Loading…</p>}
+        {assets.isError && <ErrorMessage error={assets.error} />}
+        {assets.data?.map((asset) => <AssetCard key={asset.id} studioId={studioId} asset={asset} />)}
+        <AddAssetForm studioId={studioId} />
+        <HistoryExport studioId={studioId} />
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
-      <h1>Maintenance</h1>
-      <p className="badge">
-        Kilns appear here by themselves. Add anything else that needs regular care: the pug mill, clay trap, spray booth
-        filters, fire extinguishers, the roof.
-      </p>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Maintenance</h1>
+            <HelpButton topic="schedule.maintenance" label="Equipment maintenance & problem reports" />
+          </div>
+          <p className="badge">
+            Kilns appear automatically. Track pug mills, clay traps, ventilation filters, wheels, and safety checks.
+          </p>
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            className="wb-btn-icon"
+            title="Download a spreadsheet of maintenance history for insurers or landlords"
+            onClick={() => setExportOpen(true)}
+          >
+            <Icon name="upload" size={16} />
+            Export history
+          </button>
+          <button
+            type="button"
+            className="primary wb-btn-icon"
+            title="Track a pug mill, wheel, clay trap, spray booth, or building item"
+            onClick={() => setAddingAsset(true)}
+          >
+            <Icon name="plus" size={16} />
+            Add equipment
+          </button>
+        </div>
+      </div>
+
       <OpenProblems studioId={studioId} />
       {assets.isPending && <p>Loading…</p>}
       {assets.isError && <ErrorMessage error={assets.error} />}
       {assets.data?.map((asset) => <AssetCard key={asset.id} studioId={studioId} asset={asset} />)}
-      <AddAssetForm studioId={studioId} />
-      <HistoryExport studioId={studioId} />
+
+      <WorkbenchModal
+        open={addingAsset}
+        title="Add something to maintain"
+        subtitle="Set recurring tasks by calendar days or firing counts once added."
+        onClose={() => setAddingAsset(false)}
+      >
+        <AddAssetForm studioId={studioId} onAdded={() => setAddingAsset(false)} />
+      </WorkbenchModal>
+
+      <WorkbenchModal
+        open={exportOpen}
+        title="Export maintenance history"
+        subtitle="Download a CSV record for insurance, safety, or landlord reviews."
+        onClose={() => setExportOpen(false)}
+      >
+        <HistoryExport studioId={studioId} />
+      </WorkbenchModal>
     </div>
   );
 }
@@ -462,7 +530,7 @@ function AssetActions({ studioId, asset }: { studioId: string; asset: Asset }) {
   );
 }
 
-function AddAssetForm({ studioId }: { studioId: string }) {
+function AddAssetForm({ studioId, onAdded }: { studioId: string; onAdded?: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<AssetKind>('PUG_MILL');
@@ -474,6 +542,7 @@ function AddAssetForm({ studioId }: { studioId: string }) {
       setName('');
       setLocation('');
       await queryClient.invalidateQueries();
+      onAdded?.();
     },
   });
 

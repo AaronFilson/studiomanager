@@ -1,0 +1,45 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Acme Industrial Supply Co",
+  "invoiceNumber": "ACM-100401",
+  "orderNumber": "PO-RB-00515",
+  "invoiceDate": "2024-04-01",
+  "invoiceDatePrinted": "04/01/2024",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2024-05-01",
+  "subtotal": "1516.00",
+  "shipping": "",
+  "tax": "113.70",
+  "total": "1629.70",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Safety equipment bundle — hard hats, vests, gloves",
+      "sku": "",
+      "quantity": "12",
+      "unit": "",
+      "unitPrice": "85.00",
+      "lineTotal": "1020.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Lockout/tagout kit, industrial",
+      "sku": "",
+      "quantity": "4",
+      "unit": "",
+      "unitPrice": "124.00",
+      "lineTotal": "496.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

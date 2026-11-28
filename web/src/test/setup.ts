@@ -15,6 +15,8 @@ window.scrollTo = () => undefined;
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+  delete document.documentElement.dataset.ui;
   server.resetHandlers();
   server.events.removeAllListeners();
 });

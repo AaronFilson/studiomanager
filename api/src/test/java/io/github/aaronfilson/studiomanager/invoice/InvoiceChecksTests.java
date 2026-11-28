@@ -290,6 +290,61 @@ class InvoiceChecksTests {
     assertThat(InvoiceChecks.problems(draft)).isEmpty();
   }
 
+  @Test
+  void creditMemosAllowPositiveQuantityWithNegativeLineTotal() {
+    InvoiceDraft creditMemo =
+        new InvoiceDraft(
+            InvoiceDraft.DocumentType.CREDIT_MEMO,
+            "Granite Workshop Supplies Inc",
+            "CN-2026-0263",
+            null,
+            LocalDate.of(2025, 3, 19),
+            "03/19/2025",
+            InvoiceDraft.DateYearSource.PRINTED,
+            null,
+            amount("-1891.96"),
+            null,
+            amount("-156.09"),
+            amount("-2048.05"),
+            null,
+            null,
+            List.of(),
+            List.of(),
+            null,
+            List.of(),
+            0,
+            List.of(line("Air filter element", "4", "472.99", "-1891.96")));
+
+    assertThat(InvoiceChecks.problems(creditMemo)).isEmpty();
+
+    // On a regular invoice, a negative line total with positive qty * price is still flagged
+    InvoiceDraft regularInvoice =
+        new InvoiceDraft(
+            InvoiceDraft.DocumentType.INVOICE,
+            "Granite Workshop Supplies Inc",
+            "INV-263",
+            null,
+            LocalDate.of(2025, 3, 19),
+            null,
+            InvoiceDraft.DateYearSource.PRINTED,
+            null,
+            amount("-1891.96"),
+            null,
+            amount("-156.09"),
+            amount("-2048.05"),
+            null,
+            null,
+            List.of(),
+            List.of(),
+            null,
+            List.of(),
+            0,
+            List.of(line("Air filter element", "4", "472.99", "-1891.96")));
+
+    assertThat(InvoiceChecks.problems(regularInvoice))
+        .containsExactly("Line 1: 4 × 472.99 is 1891.96, not -1891.96.");
+  }
+
   private static InvoiceDraft clayOrder(
       String subtotal, String tax, String shipping, String total) {
     return new InvoiceDraft(

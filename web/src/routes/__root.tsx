@@ -3,7 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { createRootRouteWithContext, Link, Outlet } from '@tanstack/react-router';
 
 import { useAuth } from '../auth/auth';
+import { CommandPalette, triggerCommandPalette } from '../components/CommandPalette';
+import { useHelpCenter } from '../components/HelpCenter';
+import { Icon } from '../components/Icons';
 import type { RouterContext } from '../router';
+import { UiVariantBar, useUiVariant } from '../uiVariant';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
@@ -12,6 +16,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   const auth = useAuth();
+  const { isWorkbench } = useUiVariant();
+  const { openHelp } = useHelpCenter();
   // Only people with the Platform.Admin app role see the admin page's link
   const me = useQuery({ ...getMeOptions(), enabled: auth.isAuthenticated });
   return (
@@ -20,22 +26,55 @@ function RootLayout() {
         Skip to content
       </a>
       <header className="site-header">
-        <div className="container header-row">
-          <Link to="/" className="brand">
+        <div className={isWorkbench ? 'wb-container header-row' : 'container header-row'}>
+          <Link to="/" className="brand" title="Go to your studio home">
+            {isWorkbench && <Icon name="pottery" size={20} />}
             Studio Manager
           </Link>
-          {auth.user && (
-            <div className="header-user">
-              {me.data?.platformAdmin && <Link to="/admin">Admin</Link>}
-              <span>{auth.user.name ?? auth.user.username}</span>
-              <button type="button" onClick={() => void auth.signOut()}>
-                Sign out
-              </button>
-            </div>
-          )}
+          <div className="header-controls">
+            {isWorkbench && auth.isAuthenticated && (
+              <>
+                <button
+                  type="button"
+                  className="wb-cmd-trigger"
+                  title="Jump to any page or action (Shortcut: Ctrl+K)"
+                  onClick={triggerCommandPalette}
+                >
+                  <Icon name="search" size={14} />
+                  <span>Quick jump…</span>
+                  <kbd className="wb-kbd-inline">Ctrl+K</kbd>
+                </button>
+                <button
+                  type="button"
+                  className="ab-lab-trigger"
+                  title="Open Studio Help Guide & keyboard shortcuts (Shortcut: ?)"
+                  onClick={() => openHelp()}
+                >
+                  <Icon name="bookOpen" size={15} />
+                  Help
+                </button>
+              </>
+            )}
+            <UiVariantBar />
+            {auth.user && (
+              <div className="header-user">
+                {me.data?.platformAdmin && (
+                  <Link to="/admin" className={isWorkbench ? 'wb-header-link' : undefined}>
+                    {isWorkbench && <Icon name="shield" size={16} />}
+                    Admin
+                  </Link>
+                )}
+                <span className="header-username">{auth.user.name ?? auth.user.username}</span>
+                <button type="button" onClick={() => void auth.signOut()}>
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
-      <main id="main" className="container">
+      <CommandPalette />
+      <main id="main" className={isWorkbench ? 'wb-container wb-main' : 'container'}>
         <Outlet />
       </main>
     </>

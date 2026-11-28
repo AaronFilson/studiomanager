@@ -1,0 +1,63 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "WHOLE FOODS MARKET",
+  "invoiceNumber": "500100364",
+  "orderNumber": "",
+  "invoiceDate": "2019-04-08",
+  "invoiceDatePrinted": "04/08/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "22.39",
+  "shipping": "",
+  "tax": "0.80",
+  "total": "23.19",
+  "amountPaid": "23.19",
+  "amountDue": "",
+  "payments": [
+    {
+      "date": "2019-04-08",
+      "amount": "23.19",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "BERRY AND MANGO",
+      "sku": "",
+      "quantity": "0.78",
+      "unit": "lb",
+      "unitPrice": "8.99",
+      "lineTotal": "7.01",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "SCHG SCONE RSPBRY",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "5.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "HOT BAR",
+      "sku": "",
+      "quantity": "0.94",
+      "unit": "lb",
+      "unitPrice": "9.99",
+      "lineTotal": "9.39",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

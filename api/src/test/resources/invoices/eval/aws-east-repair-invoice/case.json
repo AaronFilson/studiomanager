@@ -1,0 +1,8 @@
+{
+  "source": "aws-textractor-fixtures",
+  "sourcePath": "tests/fixtures/invoice.png",
+  "license": "Apache-2.0",
+  "attribution": "aws-samples/amazon-textract-textractor (Apache-2.0)",
+  "split": "dev",
+  "tags": ["public", "printed", "dd-mm-yyyy"]
+}

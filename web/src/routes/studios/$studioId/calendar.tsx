@@ -17,7 +17,11 @@ import { type SubmitEvent, useId, useMemo, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { WorkbenchModal } from '../../../components/WorkbenchModal';
 import { formatDate, formatTime } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/calendar')({
   component: CalendarPage,
@@ -42,9 +46,12 @@ function startOfDay(date: Date): Date {
 
 function CalendarPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const { can } = useCan(studioId);
   const staff = can('schedule.manage');
   const [weekOffset, setWeekOffset] = useState(0);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [resourceOpen, setResourceOpen] = useState(false);
   const { from, to } = useMemo(() => {
     const start = startOfDay(new Date());
     start.setDate(start.getDate() + weekOffset * 7);
@@ -57,47 +64,175 @@ function CalendarPage() {
   const queryClient = useQueryClient();
   const cancel = useMutation({ ...cancelBookingMutation(), onSuccess: () => queryClient.invalidateQueries() });
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Calendar</h1>
+        <div className="row">
+          <button type="button" onClick={() => setWeekOffset((w) => w - 1)}>
+            ← Previous week
+          </button>
+          <span>
+            {formatDate(from)} – {formatDate(new Date(new Date(to).getTime() - 1).toISOString())}
+          </span>
+          <button type="button" onClick={() => setWeekOffset((w) => w + 1)}>
+            Next week →
+          </button>
+        </div>
+        {bookings.isError && <ErrorMessage error={bookings.error} />}
+        {bookings.isSuccess && bookings.data.items.length === 0 && <p>Nothing booked this week.</p>}
+        <CappedNote list={bookings.data} order="first" noun="bookings" findTheRest="The rest of the week isn't listed." />
+        <ul className="studio-list">
+          {bookings.data?.items.map((b) => (
+            <li key={b.id}>
+              <span>
+                {formatDate(b.startsAt)} {formatTime(b.startsAt)}–{formatTime(b.endsAt)} · <strong>{b.resourceName}</strong>{' '}
+                · {b.title}
+                {b.accountName && ` (${b.accountName})`}
+              </span>
+              {(staff || b.mine) && (
+                <button type="button" onClick={() => cancel.mutate({ path: { studioId, bookingId: b.id } })}>
+                  Cancel
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {cancel.isError && <ErrorMessage error={cancel.error} />}
+        {resources.isSuccess && resources.data.length > 0 && <BookingForm studioId={studioId} staff={staff} />}
+        {staff && <ResourceForm studioId={studioId} />}
+      </div>
+    );
+  }
+
+  const hasResources = (resources.data?.length ?? 0) > 0;
+
   return (
     <div className="stack">
-      <h1>Calendar</h1>
-      <div className="row">
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Calendar</h1>
+            <HelpButton topic="schedule.calendar" label="Booking wheels, rooms & classes" />
+          </div>
+          <p className="badge">Reserve open wheel or glaze-room spots, classes, and studio equipment.</p>
+        </div>
+        <div className="row">
+          {staff && (
+            <button
+              type="button"
+              className="wb-btn-icon"
+              title="Add a wheel room, kiln, spray booth, or studio space members can reserve"
+              onClick={() => setResourceOpen(true)}
+            >
+              <Icon name="plus" size={16} />
+              Add bookable space
+            </button>
+          )}
+          {hasResources && (
+            <button
+              type="button"
+              className="primary wb-btn-icon"
+              title="Book a time slot on any available studio resource"
+              onClick={() => setBookingOpen(true)}
+            >
+              <Icon name="calendar" size={16} />
+              {staff ? 'Book space' : 'Reserve time'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="wb-toolbar card wb-between">
         <button type="button" onClick={() => setWeekOffset((w) => w - 1)}>
           ← Previous week
         </button>
-        <span>
-          {formatDate(from)} – {formatDate(new Date(new Date(to).getTime() - 1).toISOString())}
-        </span>
+        <div className="wb-inline-icon">
+          <strong>
+            {formatDate(from)} – {formatDate(new Date(new Date(to).getTime() - 1).toISOString())}
+          </strong>
+          {weekOffset !== 0 && (
+            <button type="button" className="wb-filter-pill" onClick={() => setWeekOffset(0)}>
+              This week
+            </button>
+          )}
+        </div>
         <button type="button" onClick={() => setWeekOffset((w) => w + 1)}>
           Next week →
         </button>
       </div>
+
       {bookings.isError && <ErrorMessage error={bookings.error} />}
-      {bookings.isSuccess && bookings.data.items.length === 0 && <p>Nothing booked this week.</p>}
       <CappedNote list={bookings.data} order="first" noun="bookings" findTheRest="The rest of the week isn't listed." />
-      <ul className="studio-list">
-        {bookings.data?.items.map((b) => (
-          <li key={b.id}>
-            <span>
-              {formatDate(b.startsAt)} {formatTime(b.startsAt)}–{formatTime(b.endsAt)} · <strong>{b.resourceName}</strong>{' '}
-              · {b.title}
-              {b.accountName && ` (${b.accountName})`}
-            </span>
-            {(staff || b.mine) && (
-              <button type="button" onClick={() => cancel.mutate({ path: { studioId, bookingId: b.id } })}>
-                Cancel
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+
+      {bookings.isSuccess && bookings.data.items.length === 0 ? (
+        <div className="card wb-empty">
+          <Icon name="calendar" size={28} />
+          <p>
+            {hasResources
+              ? 'Nothing booked this week yet.'
+              : staff
+                ? 'No bookable spaces yet — click "Add bookable space" above to set up wheels or rooms.'
+                : 'Nothing booked this week.'}
+          </p>
+        </div>
+      ) : (
+        <div className="stack">
+          {bookings.data?.items.map((b) => (
+            <div key={b.id} className="card wb-between">
+              <div className="stack-xs">
+                <div className="wb-inline-icon">
+                  <span className="wb-pill">{b.resourceName}</span>
+                  <strong>{b.title}</strong>
+                  {b.accountName && <span className="badge">({b.accountName})</span>}
+                </div>
+                <span className="badge">
+                  {formatDate(b.startsAt)} · {formatTime(b.startsAt)}–{formatTime(b.endsAt)}
+                </span>
+              </div>
+              {(staff || b.mine) && (
+                <button type="button" onClick={() => cancel.mutate({ path: { studioId, bookingId: b.id } })}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {cancel.isError && <ErrorMessage error={cancel.error} />}
-      {resources.isSuccess && resources.data.length > 0 && <BookingForm studioId={studioId} staff={staff} />}
-      {staff && <ResourceForm studioId={studioId} />}
+
+      <WorkbenchModal
+        open={bookingOpen}
+        title={staff ? 'Book studio space' : 'Reserve studio time'}
+        subtitle="Select what you want to reserve and your start/end time."
+        onClose={() => setBookingOpen(false)}
+      >
+        <BookingForm studioId={studioId} staff={staff} onBooked={() => setBookingOpen(false)} />
+      </WorkbenchModal>
+
+      {staff && (
+        <WorkbenchModal
+          open={resourceOpen}
+          title="Add something bookable"
+          subtitle="Link to Maintenance if bookings should pause automatically during repairs."
+          onClose={() => setResourceOpen(false)}
+        >
+          <ResourceForm studioId={studioId} onAdded={() => setResourceOpen(false)} />
+        </WorkbenchModal>
+      )}
     </div>
   );
 }
 
-function BookingForm({ studioId, staff }: { studioId: string; staff: boolean }) {
+function BookingForm({
+  studioId,
+  staff,
+  onBooked,
+}: {
+  studioId: string;
+  staff: boolean;
+  onBooked?: () => void;
+}) {
   const id = useId();
   const queryClient = useQueryClient();
   const resources = useQuery(listResourcesOptions({ path: { studioId } }));
@@ -106,7 +241,13 @@ function BookingForm({ studioId, staff }: { studioId: string; staff: boolean }) 
   const [title, setTitle] = useState('');
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
-  const book = useMutation({ ...createBookingMutation(), onSuccess: () => queryClient.invalidateQueries() });
+  const book = useMutation({
+    ...createBookingMutation(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      onBooked?.();
+    },
+  });
   const chosen = resourceId || resources.data?.[0]?.id || '';
   const resource = resources.data?.find((r) => r.id === chosen);
 
@@ -198,7 +339,7 @@ const resourceKindLabels: Record<ResourceKind, string> = {
   OTHER: 'Other',
 };
 
-function ResourceForm({ studioId }: { studioId: string }) {
+function ResourceForm({ studioId, onAdded }: { studioId: string; onAdded?: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
   const types = useQuery(listCertificationTypesOptions({ path: { studioId } }));
@@ -213,6 +354,7 @@ function ResourceForm({ studioId }: { studioId: string }) {
     onSuccess: async () => {
       setName('');
       await queryClient.invalidateQueries({ queryKey: listResourcesQueryKey({ path: { studioId } }) });
+      onAdded?.();
     },
   });
 

@@ -1,0 +1,67 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Suidkus Workshop Supplies (Pty) Ltd",
+  "invoiceNumber": "IN0084778",
+  "orderNumber": "PO-41258",
+  "invoiceDate": "2025-08-02",
+  "invoiceDatePrinted": "02/08/2025",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2025-08-16",
+  "subtotal": "11332.71",
+  "shipping": "",
+  "tax": "1699.91",
+  "total": "13032.62",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Toner cartridge, black, high yield",
+      "sku": "",
+      "quantity": "2",
+      "unit": "",
+      "unitPrice": "1269.54",
+      "lineTotal": "2539.08",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Stretch wrap film 500mm x 300m",
+      "sku": "",
+      "quantity": "23",
+      "unit": "",
+      "unitPrice": "166.75",
+      "lineTotal": "3835.25",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "LED work lamp 24V",
+      "sku": "",
+      "quantity": "7",
+      "unit": "",
+      "unitPrice": "309.66",
+      "lineTotal": "2167.62",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Angle grinder discs 115mm (10)",
+      "sku": "",
+      "quantity": "14",
+      "unit": "",
+      "unitPrice": "199.34",
+      "lineTotal": "2790.76",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

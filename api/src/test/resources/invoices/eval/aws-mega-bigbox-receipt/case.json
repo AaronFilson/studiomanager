@@ -1,0 +1,8 @@
+{
+  "source": "aws-textractor-fixtures",
+  "sourcePath": "tests/fixtures/receipt.jpg",
+  "license": "Apache-2.0",
+  "attribution": "aws-samples/amazon-textract-textractor (Apache-2.0)",
+  "split": "dev",
+  "tags": ["public", "receipt", "thermal", "no-quantities"]
+}

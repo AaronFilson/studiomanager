@@ -1,0 +1,36 @@
+{
+  "documentType": "CREDIT_MEMO",
+  "vendorName": "Granite Workshop Supplies Inc",
+  "invoiceNumber": "CN-2026-0263",
+  "orderNumber": "",
+  "invoiceDate": "2025-03-19",
+  "invoiceDatePrinted": "03/19/2025",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "-1891.96",
+  "shipping": "",
+  "tax": "-156.09",
+  "total": "-2048.05",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [
+    "Credit memo with negative amounts printed in parentheses."
+  ],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Air filter element, heavy duty",
+      "sku": "",
+      "quantity": "4",
+      "unit": "",
+      "unitPrice": "472.99",
+      "lineTotal": "-1891.96",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

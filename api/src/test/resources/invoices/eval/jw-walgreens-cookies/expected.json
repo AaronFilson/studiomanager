@@ -1,0 +1,41 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "Walgreens",
+  "invoiceNumber": "",
+  "orderNumber": "",
+  "invoiceDate": "2019-04-13",
+  "invoiceDatePrinted": "04/13/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "",
+  "shipping": "",
+  "tax": "",
+  "total": "5.99",
+  "amountPaid": "5.99",
+  "amountDue": "0.00",
+  "payments": [
+    {
+      "date": "2019-04-13",
+      "amount": "5.99",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "TATES BAKE SHOP OTML RSN CKS 7OZ",
+      "sku": "81029100102",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "5.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

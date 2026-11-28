@@ -1,0 +1,80 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Redwood Line Haul Co",
+  "invoiceNumber": "2026/4214",
+  "orderNumber": "PO-35330",
+  "invoiceDate": "2026-05-01",
+  "invoiceDatePrinted": "May 1, 2026",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2026-05-31",
+  "subtotal": "1376.99",
+  "shipping": "",
+  "tax": "122.21",
+  "total": "1499.20",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [
+    "Carrier freight invoice with percentage fuel surcharge and accessorial fees."
+  ],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Linehaul Felixstowe - Leeds",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "940.08",
+      "lineTotal": "940.08",
+      "kind": "SHIPPING",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Fuel surcharge 18%",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "169.21",
+      "kind": "FEE",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Tarping fee",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "28.65",
+      "lineTotal": "28.65",
+      "kind": "FEE",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Toll fees recovered",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "118.07",
+      "lineTotal": "118.07",
+      "kind": "FEE",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Border crossing fee",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "120.98",
+      "lineTotal": "120.98",
+      "kind": "FEE",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

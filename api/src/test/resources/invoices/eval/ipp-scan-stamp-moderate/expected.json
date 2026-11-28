@@ -1,0 +1,67 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Okavango Hardware (Pty) Ltd",
+  "invoiceNumber": "INV-2026-70022",
+  "orderNumber": "",
+  "invoiceDate": "2025-09-23",
+  "invoiceDatePrinted": "23/09/2025",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2025-11-22",
+  "subtotal": "38696.11",
+  "shipping": "",
+  "tax": "5804.42",
+  "total": "44500.53",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Toner cartridge, black, high yield",
+      "sku": "",
+      "quantity": "6",
+      "unit": "",
+      "unitPrice": "1267.49",
+      "lineTotal": "7604.94",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Safety boots, steel toe, size 9",
+      "sku": "",
+      "quantity": "7",
+      "unit": "",
+      "unitPrice": "635.92",
+      "lineTotal": "4451.44",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "LED work lamp 24V",
+      "sku": "",
+      "quantity": "2",
+      "unit": "",
+      "unitPrice": "273.79",
+      "lineTotal": "547.58",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Truck tyre 315/80R22.5 drive",
+      "sku": "",
+      "quantity": "5",
+      "unit": "",
+      "unitPrice": "5218.43",
+      "lineTotal": "26092.15",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}
