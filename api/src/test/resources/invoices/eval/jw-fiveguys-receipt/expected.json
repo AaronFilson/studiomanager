@@ -1,0 +1,63 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "FIVE GUYS",
+  "invoiceNumber": "",
+  "orderNumber": "AAAXWHNCACB5",
+  "invoiceDate": "2019-05-06",
+  "invoiceDatePrinted": "5/6/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "16.27",
+  "shipping": "",
+  "tax": "1.50",
+  "total": "17.77",
+  "amountPaid": "17.77",
+  "amountDue": "",
+  "payments": [
+    {
+      "date": "2019-05-06",
+      "amount": "17.77",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Regular Fry",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "4.59",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Cheeseburger",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "8.69",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Regular Soda",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "2.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

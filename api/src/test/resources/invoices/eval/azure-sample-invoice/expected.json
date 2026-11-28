@@ -1,0 +1,37 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "CONTOSO LTD.",
+  "invoiceNumber": "INV-100",
+  "orderNumber": "PO-3333",
+  "invoiceDate": "2019-11-15",
+  "invoiceDatePrinted": "11/15/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2019-12-15",
+  "subtotal": "100.00",
+  "shipping": "",
+  "tax": "10.00",
+  "total": "110.00",
+  "amountPaid": "",
+  "amountDue": "610.00",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [
+    "Previous balance 500.00 brings total due to 610.00.",
+    "Printed unit price 1 does not match line total 100.00."
+  ],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Test for 23 fields",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "1",
+      "lineTotal": "100.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

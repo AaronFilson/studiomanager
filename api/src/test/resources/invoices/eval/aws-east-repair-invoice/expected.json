@@ -1,0 +1,56 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "East Repair Inc.",
+  "invoiceNumber": "US-001",
+  "orderNumber": "2312/2019",
+  "invoiceDate": "2019-02-11",
+  "invoiceDatePrinted": "11/02/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "2019-02-26",
+  "subtotal": "145.00",
+  "shipping": "",
+  "tax": "9.06",
+  "total": "154.06",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Front and rear brake cables",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "100.00",
+      "lineTotal": "100.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "New set of pedal arms",
+      "sku": "",
+      "quantity": "2",
+      "unit": "",
+      "unitPrice": "15.00",
+      "lineTotal": "30.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Labor 3hrs",
+      "sku": "",
+      "quantity": "3",
+      "unit": "",
+      "unitPrice": "5.00",
+      "lineTotal": "15.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

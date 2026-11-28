@@ -26,25 +26,28 @@ web app.
   out-of-service kilns, low stock, open problems, kiln states, today's roster/bookings, and
   tap-through shortcuts.
 - **Kilns (`kilns.manage` / `firings.manage`):** kiln list, queue loading with `Fill from queue`
-  and per-member cap indicators, firing transitions (start, unload & notify makers, cancel) and
-  firing log (`firings.manage`), and out-of-service toggle (`kilns.manage`).
+  and per-member cap indicators, firing transitions (start, unload & notify makers, cancel), firing
+  log with imported controller telemetry badges and temperature-curve sparklines (`firings.manage`),
+  and out-of-service toggle (`kilns.manage`).
 - **Supplies (`supplies.manage` / `supplies.sell` / `supplies.purchase.request`):** search and
   category filters, low-stock & substitute alerts, last purchase price & date badges, custom
   quantity stock movements (`Received`, `Used`, `Counted` via `supplies.manage`), member sales with
   a name picker (`supplies.sell` + `members.read`), one-tap `Request more` and open purchase
   requests (`supplies.purchase.request`, plus `supplies.purchase.approve` for Approve/Reject).
-- **Glaze book:** browse Studio glazes, My recipes, and Shared recipes, view full recipes, scale
-  dry batches (`g`, `kg`, `lb`, `oz`) with **Mix a batch**, adjust buckets with the offline
-  **Slurry SG helper**, inspect offline **Chemistry & UMF** limit checks (`@studiomanager/glaze-chemistry`),
-  and record studio bucket mixes & SG readings (`glazes.studio.edit`).
+- **Glaze book:** browse Studio glazes, My recipes, and Shared recipes, create and edit recipes,
+  upload test-tile photos, scale dry batches (`g`, `kg`, `lb`, `oz`) with **Mix a batch**, adjust
+  buckets with the offline **Slurry SG helper**, inspect offline **Chemistry & UMF** limit checks
+  (`@studiomanager/glaze-chemistry`), and record studio bucket mixes & SG readings
+  (`glazes.studio.edit`).
 - **Roster & My hours:** upcoming shifts (take open shifts, cover offered shifts, ask for/retract
   cover, staff `Mark worked` via `schedule.hours.manage`) plus the caller's credited hours ledger.
 - **Calendar:** week-by-week studio bookings, resource reservation with certification/availability
   checks, and cancellation.
 - **Assistant suggestions (`proposals.review`):** review, approve, or reject MCP assistant
-  proposals with optional rejection notes.
+  proposals (purchase requests, maintenance tasks, and studio notices) with optional rejection notes.
 - **Maintenance (`maintenance.manage`):** staff view of open problem reports (with resolution) and
-  maintained assets (with out-of-service toggles for non-kiln assets).
+  maintained assets (with history, maintenance record photos, repair logging, and out-of-service
+  toggles for non-kiln assets).
 - **Members & Access (`members.read`):** billing contact picker (`owners.manage`), co-owner
   promotion/step-down with last-owner guard, built-in and custom role assignment
   (`members.role.assign`), duties checkboxes (`members.duties.manage`), equipment certifications

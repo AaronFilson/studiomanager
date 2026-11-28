@@ -3,6 +3,8 @@ package io.github.aaronfilson.studiomanager.invoice;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -12,7 +14,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -326,6 +330,75 @@ class InvoiceEvalTests {
     InvoiceDraft packing = expected(CASES.resolve("synth-packing-list"));
     assertThat(packing.documentType()).isEqualTo(InvoiceDraft.DocumentType.PACKING_LIST);
     assertThat(InvoiceChecks.problems(packing)).isEmpty();
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record SyncedCase(String caseId, String sourceId, String sourcePath, String targetFile) {}
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record SourcesManifest(List<SyncedCase> cases) {}
+
+  @Test
+  void allCommittedCasesHaveValidMetadataCleanExpectedDraftsAndSyncedDocuments()
+      throws IOException {
+    List<Path> folders = cases();
+    assertThat(folders).hasSizeGreaterThanOrEqualTo(31);
+    int devCount = 0;
+    int testCount = 0;
+    for (Path folder : folders) {
+      String id = folder.getFileName().toString();
+      assertThat(folder.resolve("case.json")).as("case.json for %s", id).exists();
+      CaseMeta meta = caseMeta(folder);
+      assertThat(meta.source()).as("source for %s", id).isNotBlank();
+      assertThat(meta.license()).as("license for %s", id).isNotBlank();
+      assertThat(meta.split()).as("split for %s", id).isIn("dev", "test");
+      if ("test".equals(meta.split())) {
+        testCount++;
+      } else {
+        devCount++;
+      }
+      InvoiceDraft raw = expected(folder);
+      InvoiceDrafts.Sanitized sanitized = InvoiceDrafts.sanitize(raw, LocalDate.of(2026, 11, 6));
+      assertThat(sanitized.notes()).as("sanitization notes for %s", id).isEmpty();
+      assertThat(sanitized.draft().lines()).as("lines for %s", id).isNotEmpty();
+    }
+    assertThat(devCount).isGreaterThanOrEqualTo(10);
+    assertThat(testCount).isGreaterThanOrEqualTo(15);
+
+    Set<String> expectedProblemCases =
+        Set.of(
+            "azure-sample-invoice",
+            "aws-mega-bigbox-receipt",
+            "ipp-clean-us-trade-discount",
+            "ipp-clean-us-credit-applied",
+            "ipp-clean-us-wrong-total",
+            "jw-walgreens-cookies",
+            "jw-wholefoods-weighted");
+
+    SourcesManifest manifest =
+        JSON.readValue(CASES.resolve("sources.json").toFile(), SourcesManifest.class);
+    assertThat(manifest.cases()).hasSize(22);
+    for (SyncedCase synced : manifest.cases()) {
+      List<String> problems = InvoiceChecks.problems(expected(CASES.resolve(synced.caseId())));
+      if (expectedProblemCases.contains(synced.caseId())) {
+        assertThat(problems).as("expected check problem on %s", synced.caseId()).isNotEmpty();
+      } else {
+        assertThat(problems).as("expected clean arithmetic on %s", synced.caseId()).isEmpty();
+      }
+      Path doc = CASES.resolve(synced.caseId()).resolve(synced.targetFile());
+      assertThat(doc).exists();
+      byte[] bytes = Files.readAllBytes(doc);
+      assertThat(bytes).isNotEmpty();
+      assertThat(bytes.length).isLessThanOrEqualTo(10 * 1024 * 1024);
+      if (synced.targetFile().endsWith(".pdf")) {
+        PdfPageCounter.countPages(bytes).ifPresent(pages -> assertThat(pages).isBetween(1, 10));
+      } else {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+        assertThat(image).as("image %s", doc).isNotNull();
+        assertThat(image.getWidth()).isPositive();
+        assertThat(image.getHeight()).isPositive();
+      }
+    }
   }
 
   @Test

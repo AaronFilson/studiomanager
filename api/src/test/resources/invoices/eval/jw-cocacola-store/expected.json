@@ -1,0 +1,63 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "Coca-Cola Store",
+  "invoiceNumber": "7412",
+  "orderNumber": "",
+  "invoiceDate": "2019-12-07",
+  "invoiceDatePrinted": "12/7/19",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "45.85",
+  "shipping": "",
+  "tax": "3.79",
+  "total": "49.64",
+  "amountPaid": "49.64",
+  "amountDue": "0.00",
+  "payments": [
+    {
+      "date": "2019-12-07",
+      "amount": "49.64",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "*Mn Santa Socks 3pk",
+      "sku": "20820",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "12.95",
+      "lineTotal": "12.95",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Mn Stripe w.Script Socks",
+      "sku": "19046",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "7.95",
+      "lineTotal": "7.95",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "$YM Slub Script Tee-ref 14528",
+      "sku": "20257",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "24.95",
+      "lineTotal": "24.95",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

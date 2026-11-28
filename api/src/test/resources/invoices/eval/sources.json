@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Pinned public invoice and receipt eval sources (docs/planning/24-invoice-reading-upgrade-plan.md). Real studio paperwork stays in api/src/test/resources/invoices/private/ (git-ignored).",
+  "description": "Pinned public invoice and receipt eval sources and curated case mappings (docs/planning/24-invoice-reading-upgrade-plan.md). Real studio paperwork stays in api/src/test/resources/invoices/private/ (git-ignored).",
   "cacheDir": ".eval-sources-cache",
   "sources": [
     {
@@ -14,11 +14,9 @@
       "split": "test",
       "notes": "Synthetic corpus covering credit memos, freight/handling lines, amount due, multi-page, simulated phone photos, scans and handwritten forms. Re-check lines by hand into Studio Manager's v2 expected.json shape (its keys omit qty/unitPrice/shipping).",
       "paths": [
-        "corpus/v1/documents/clean",
-        "corpus/v1/documents/credit",
-        "corpus/v1/documents/freight",
-        "corpus/v1/documents/handwritten",
-        "corpus/v1/documents/photo",
+        "/DATA_LICENSE",
+        "/LICENSE",
+        "corpus/v1/documents",
         "corpus/v1/answers"
       ]
     },
@@ -33,8 +31,10 @@
       "split": "test",
       "notes": "Real scanned US POS/thermal receipts and hotel bills. No labels included; write v2 expected.json by hand.",
       "paths": [
+        "/README.md",
         "2019/us/retail",
-        "2019/us/restaurant"
+        "2019/us/restaurant",
+        "2019/us/hotel"
       ]
     },
     {
@@ -95,6 +95,140 @@
         "samples.json",
         "data"
       ]
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "azure-sample-invoice",
+      "sourceId": "azure-form-recognizer-samples",
+      "sourcePath": "curl/form-recognizer/sample-invoice.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "azure-contoso-receipt",
+      "sourceId": "azure-form-recognizer-samples",
+      "sourcePath": "curl/form-recognizer/contoso-receipt.png",
+      "targetFile": "invoice.png"
+    },
+    {
+      "caseId": "aws-east-repair-invoice",
+      "sourceId": "aws-textractor-fixtures",
+      "sourcePath": "tests/fixtures/invoice.png",
+      "targetFile": "invoice.png"
+    },
+    {
+      "caseId": "aws-mega-bigbox-receipt",
+      "sourceId": "aws-textractor-fixtures",
+      "sourcePath": "tests/fixtures/receipt.jpg",
+      "targetFile": "invoice.jpg"
+    },
+    {
+      "caseId": "ipp-clean-us-simple",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-clean-simple.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-net30",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-net30-terms.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-many-lines",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-many-line-items.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-with-shipping",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-with-shipping.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-freight-alias",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-freight-alias.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-trade-discount",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-trade-discount.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-credit-applied",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-credit-applied.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-clean-us-wrong-total",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/clean-us-overpaid-invoice.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-credit-brackets-us",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/credit-brackets-us.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-freight-carrier-us-1",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/freight-carrier-us-1.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "ipp-photo-shadow-severe",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/photo-shadow-severe.jpg",
+      "targetFile": "invoice.jpg"
+    },
+    {
+      "caseId": "ipp-scan-stamp-moderate",
+      "sourceId": "drew-ipp-benchmark",
+      "sourcePath": "corpus/v1/documents/scan-stamp-moderate.png",
+      "targetFile": "invoice.png"
+    },
+    {
+      "caseId": "jw-walgreens-cookies",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/retail/walgreens-20190420_006.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "jw-cvs-deposit",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/retail/cvs-20190420_012.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "jw-wholefoods-weighted",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/retail/wholefoods-20190420_004.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "jw-cocacola-store",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/retail/cocacola-20191221_001.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "jw-innout-burger",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/restaurant/inout-20191221_005.pdf",
+      "targetFile": "invoice.pdf"
+    },
+    {
+      "caseId": "jw-fiveguys-receipt",
+      "sourceId": "jenswalter-my-receipts",
+      "sourcePath": "2019/us/restaurant/fiveguys_aaaxwhncacb5.pdf",
+      "targetFile": "invoice.pdf"
     }
   ]
 }

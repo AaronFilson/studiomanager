@@ -91,9 +91,10 @@ Shipped on `plan09-kiln-log-import` (migration `V50__kiln_firing_logs.sql`):
   Guarded by `firings.manage`. Supports `dryRun: true` previews with ±2 hour overlap matching
   against existing firings on the kiln, and atomic `dryRun: false` commits that either attach
   telemetry to a chosen firing or create a new `COMPLETE` firing and increment `total_firings`.
-- **Web UI (`$kilnId.tsx`):** Added an "Import controller log" card with CSV upload, controller
-  preset selector, °F/°C override, custom column overrides, dry-run preview with SVG firing-curve
-  sparkline and suggested firing match, and telemetry badges + SVG sparklines in the Firing Log.
+- **Web & mobile UI (`$kilnId.tsx`, `KilnDetail.tsx`):** Added an "Import controller log" card on
+  web with CSV upload, controller preset selector, °F/°C override, custom column overrides, dry-run
+  preview with SVG firing-curve sparkline and suggested firing match, plus telemetry badges and
+  firing-curve sparklines in both the web and mobile Firing Logs.
 - **Unverified presets:** Both **Bartlett Genesis** and **Orton/TAP** presets remain explicitly
   marked **unverified** in the API (`presetUnverified: true`) and UI (`Genesis (unverified)`,
   `TAP (unverified)`) until verified against real controller export files from a pilot studio.

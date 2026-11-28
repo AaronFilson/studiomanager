@@ -17,7 +17,11 @@ import { type SubmitEvent, useId, useMemo, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { WorkbenchModal } from '../../../components/WorkbenchModal';
 import { dutyLabel, formatDate, formatTime } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/roster')({
   component: RosterPage,
@@ -31,11 +35,16 @@ function hours(minutes: number): string {
   return `${sign}${String(Math.floor(abs / 60))} h ${String(abs % 60).padStart(2, '0')} min`;
 }
 
+type ShiftFilter = 'all' | 'open' | 'mine';
+
 function RosterPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const { can } = useCan(studioId);
   const me = useQuery(getMeOptions());
   const staff = can('schedule.manage');
+  const [filter, setFilter] = useState<ShiftFilter>('all');
+  const [addingShift, setAddingShift] = useState(false);
   const { from, to, now } = useMemo(() => {
     const opened = new Date();
     const start = new Date(opened);
@@ -47,19 +56,111 @@ function RosterPage() {
   const shifts = useQuery(listShiftsOptions({ path: { studioId }, query: { from, to } }));
   const myId = me.data?.account.id;
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Roster</h1>
+        {myId && <MyHours studioId={studioId} accountId={myId} />}
+        {shifts.isError && <ErrorMessage error={shifts.error} />}
+        {shifts.isSuccess && shifts.data.items.length === 0 && <p>No shifts in the next four weeks.</p>}
+        <CappedNote list={shifts.data} order="first" noun="shifts" findTheRest="The rest of the four weeks isn't listed." />
+        <ul className="studio-list">
+          {shifts.data?.items.map((shift) => (
+            <ShiftRow key={shift.id} studioId={studioId} shift={shift} staff={staff} myId={myId} now={now} />
+          ))}
+        </ul>
+        {staff && <ShiftForm studioId={studioId} />}
+      </div>
+    );
+  }
+
+  const allShifts = shifts.data?.items ?? [];
+  const filteredShifts = allShifts.filter((s) => {
+    if (filter === 'open') return s.open || s.offered;
+    if (filter === 'mine') return myId !== undefined && s.accountId === myId;
+    return true;
+  });
+
   return (
     <div className="stack">
-      <h1>Roster</h1>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Roster</h1>
+            <HelpButton topic="schedule.roster" label="Monitor shifts, cover & hours" />
+          </div>
+          <p className="badge">Next 4 weeks of monitor, work-exchange, and technician shifts.</p>
+        </div>
+        {staff && (
+          <button
+            type="button"
+            className="primary wb-btn-icon"
+            title="Schedule a repeating weekly shift for monitors or volunteers"
+            onClick={() => setAddingShift(true)}
+          >
+            <Icon name="plus" size={16} />
+            Add weekly shift
+          </button>
+        )}
+      </div>
+
       {myId && <MyHours studioId={studioId} accountId={myId} />}
+
+      <div className="wb-toolbar card wb-stage-pills" role="group" aria-label="Filter shifts">
+        <button
+          type="button"
+          className={filter === 'all' ? 'wb-filter-pill active' : 'wb-filter-pill'}
+          aria-pressed={filter === 'all'}
+          onClick={() => setFilter('all')}
+        >
+          All shifts ({allShifts.length})
+        </button>
+        <button
+          type="button"
+          className={filter === 'open' ? 'wb-filter-pill active' : 'wb-filter-pill'}
+          aria-pressed={filter === 'open'}
+          title="Shifts nobody has claimed yet or where someone asked for cover"
+          onClick={() => setFilter('open')}
+        >
+          Open or needs cover ({allShifts.filter((s) => s.open || s.offered).length})
+        </button>
+        <button
+          type="button"
+          className={filter === 'mine' ? 'wb-filter-pill active' : 'wb-filter-pill'}
+          aria-pressed={filter === 'mine'}
+          onClick={() => setFilter('mine')}
+        >
+          My shifts
+        </button>
+      </div>
+
       {shifts.isError && <ErrorMessage error={shifts.error} />}
-      {shifts.isSuccess && shifts.data.items.length === 0 && <p>No shifts in the next four weeks.</p>}
       <CappedNote list={shifts.data} order="first" noun="shifts" findTheRest="The rest of the four weeks isn't listed." />
-      <ul className="studio-list">
-        {shifts.data?.items.map((shift) => (
-          <ShiftRow key={shift.id} studioId={studioId} shift={shift} staff={staff} myId={myId} now={now} />
-        ))}
-      </ul>
-      {staff && <ShiftForm studioId={studioId} />}
+      {shifts.isSuccess && filteredShifts.length === 0 ? (
+        <div className="card wb-empty">
+          <Icon name="clock" size={28} />
+          <p>{allShifts.length === 0 ? 'No shifts in the next four weeks.' : 'No shifts match this filter.'}</p>
+        </div>
+      ) : (
+        <div className="card">
+          <ul className="studio-list">
+            {filteredShifts.map((shift) => (
+              <ShiftRow key={shift.id} studioId={studioId} shift={shift} staff={staff} myId={myId} now={now} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {staff && (
+        <WorkbenchModal
+          open={addingShift}
+          title="Add a weekly shift"
+          subtitle="Creates repeating weekly slots that qualified members can claim."
+          onClose={() => setAddingShift(false)}
+        >
+          <ShiftForm studioId={studioId} onAdded={() => setAddingShift(false)} />
+        </WorkbenchModal>
+      )}
     </div>
   );
 }
@@ -178,7 +279,7 @@ function MyHours({ studioId, accountId }: { studioId: string; accountId: string 
   );
 }
 
-function ShiftForm({ studioId }: { studioId: string }) {
+function ShiftForm({ studioId, onAdded }: { studioId: string; onAdded?: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState('Open studio monitor');
@@ -186,7 +287,13 @@ function ShiftForm({ studioId }: { studioId: string }) {
   const [start, setStart] = useState('');
   const [minutes, setMinutes] = useState('180');
   const [weeks, setWeeks] = useState('10');
-  const create = useMutation({ ...createShiftsMutation(), onSuccess: () => queryClient.invalidateQueries() });
+  const create = useMutation({
+    ...createShiftsMutation(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+      onAdded?.();
+    },
+  });
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();

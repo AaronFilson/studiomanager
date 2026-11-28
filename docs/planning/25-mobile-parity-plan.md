@@ -30,7 +30,7 @@ focused and preparing pre-store polish prior to Apple Developer / Google Play en
 |---|---|---|---|---|
 | **M0** | Navigation, Studio hub, Invite acceptance | `StudioMenu.tsx`, `AcceptInvite.tsx` | `_layout.tsx`, `more.tsx`, `index.tsx`, `invites/[code].tsx` | Shipped |
 | **M1** | Members, co-owners, billing contact, custom roles, duties, certs, invites | `MemberList.tsx` | `members.tsx` | Shipped |
-| **M2** | Today handover & kiln operations (load, cap, transitions, availability, log) | `TodayDashboard.tsx`, `KilnList.tsx`, `KilnDetail.tsx` | `today.tsx`, `kilns/index.tsx`, `kilns/[kilnId].tsx` | Shipped |
+| **M2** | Today handover & kiln operations (load, cap, transitions, availability, log with controller telemetry & curve sparkline) | `TodayDashboard.tsx`, `KilnList.tsx`, `KilnDetail.tsx` | `today.tsx`, `kilns/index.tsx`, `kilns/[kilnId].tsx` | Shipped |
 | **M3** | Supplies on-the-go (search, categories, stock moves, sales, purchase requests, last purchase price badge) | `SupplyList.tsx` | `supplies.tsx` | Shipped |
 | **M4** | Glaze book, recipe create/edit, test-tile photos, dry-batch calculator, offline UMF chemistry, slurry SG helper, studio mix log | `GlazeList.tsx`, `GlazeDetail.tsx`, `GlazeForm.tsx` | `glazes/index.tsx`, `glazes/[glazeId].tsx` | Shipped |
 | **M5** | Roster, My hours & Calendar bookings | `RosterSchedule.tsx`, `CalendarView.tsx` | `roster.tsx`, `calendar.tsx` | Shipped |

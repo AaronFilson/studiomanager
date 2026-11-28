@@ -1,0 +1,47 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Foundry Metalworks",
+  "invoiceNumber": "FND-2024-05-0044",
+  "orderNumber": "",
+  "invoiceDate": "2024-05-09",
+  "invoiceDatePrinted": "05/09/2024",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "2370.00",
+  "shipping": "",
+  "tax": "142.20",
+  "total": "3100.00",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [
+    "Printed total 3100.00 exceeds subtotal plus tax (2512.20)."
+  ],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Custom steel gate, 10ft",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "1800.00",
+      "lineTotal": "1800.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Installation labor (6 hrs)",
+      "sku": "",
+      "quantity": "6",
+      "unit": "",
+      "unitPrice": "95.00",
+      "lineTotal": "570.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

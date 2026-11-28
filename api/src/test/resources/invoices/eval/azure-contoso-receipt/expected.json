@@ -1,0 +1,45 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "Contoso",
+  "invoiceNumber": "",
+  "orderNumber": "",
+  "invoiceDate": "2019-06-10",
+  "invoiceDatePrinted": "6/10/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "1098.99",
+  "shipping": "",
+  "tax": "104.40",
+  "total": "1203.39",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Surface Pro 6 256GB / Intel Core i5 / 8GB RAM (Black)",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "999.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "SurfacePen",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "99.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

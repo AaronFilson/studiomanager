@@ -1,0 +1,8 @@
+{
+  "source": "azure-form-recognizer-samples",
+  "sourcePath": "curl/form-recognizer/contoso-receipt.png",
+  "license": "MIT",
+  "attribution": "Microsoft Azure-Samples/cognitive-services-REST-api-samples (MIT)",
+  "split": "dev",
+  "tags": ["public", "photo", "receipt", "no-unit-price"]
+}

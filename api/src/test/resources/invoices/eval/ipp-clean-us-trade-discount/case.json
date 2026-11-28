@@ -1,0 +1,8 @@
+{
+  "source": "drew-ipp-benchmark",
+  "sourcePath": "corpus/v1/documents/clean-us-trade-discount.pdf",
+  "license": "CC-BY-4.0",
+  "attribution": "InvoiceParser Pro, Invoice Extraction Benchmark v1 (https://github.com/DrewKraken/invoice-extraction-benchmark)",
+  "split": "dev",
+  "tags": ["public", "digital-pdf", "summary-discount"]
+}

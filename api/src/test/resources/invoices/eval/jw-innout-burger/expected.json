@@ -1,0 +1,63 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "IN-N-OUT BURGER LINQ",
+  "invoiceNumber": "83",
+  "orderNumber": "",
+  "invoiceDate": "2019-12-02",
+  "invoiceDatePrinted": "2019-12-02",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "9.50",
+  "shipping": "",
+  "tax": "0.78",
+  "total": "10.28",
+  "amountPaid": "10.28",
+  "amountDue": "0.00",
+  "payments": [
+    {
+      "date": "2019-12-02",
+      "amount": "10.28",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Dbl-Dbl",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "4.70",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Fry",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "2.15",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Reg Vanilla Shk",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "2.65",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

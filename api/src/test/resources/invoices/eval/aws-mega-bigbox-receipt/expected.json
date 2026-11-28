@@ -1,0 +1,74 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "MEGA BIGBOX",
+  "invoiceNumber": "21772",
+  "orderNumber": "",
+  "invoiceDate": "2019-12-07",
+  "invoiceDatePrinted": "12/07/2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "1699.96",
+  "shipping": "",
+  "tax": "110.50",
+  "total": "1810.46",
+  "amountPaid": "1810.46",
+  "amountDue": "0.00",
+  "payments": [
+    {
+      "date": "2019-12-07",
+      "amount": "1810.46",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "LG FLATSCREEN 65",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "899.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "SONY VIAO I7 6938",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "689.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "6FT HDMI CABLE BB",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "19.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "APPLE TV V4",
+      "sku": "",
+      "quantity": "",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "89.99",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

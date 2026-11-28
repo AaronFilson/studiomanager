@@ -22,11 +22,16 @@ import { type SubmitEvent, useId, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage, errorText } from '../../../components/ErrorMessage';
+import { HelpButton, HintTooltip } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
 import { formatDate, formatMoney, providerLabels, providers } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/money')({
   component: MoneyPage,
 });
+
+type MoneyTab = 'balances' | 'prepaid' | 'payouts' | 'export';
 
 const payoutProviders: PayoutProvider[] = ['STRIPE', 'SQUARE', 'SHOPIFY', 'PAYPAL', 'OTHER'];
 const kinds: StoredValueKind[] = ['FIRING_CARD', 'CLASS_PACK', 'GIFT_CARD', 'DEPOSIT', 'CREDIT'];
@@ -40,6 +45,8 @@ const kindLabels: Record<StoredValueKind, string> = {
 
 function MoneyPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
+  const [tab, setTab] = useState<MoneyTab>('balances');
   const { data: studio } = useSuspenseQuery(getStudioOptions({ path: { studioId } }));
   const money = (amount: string) => formatMoney(amount, studio.currency);
   const balances = useQuery(listBalancesOptions({ path: { studioId } }));
@@ -47,70 +54,247 @@ function MoneyPage() {
   const clearing = useQuery(getClearingOptions({ path: { studioId } }));
   const payouts = useQuery(listPayoutsOptions({ path: { studioId } }));
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Money</h1>
+
+        <section className="card stack" aria-label="Balances owed">
+          <h2>Who owes what</h2>
+          {balances.isError && <ErrorMessage error={balances.error} />}
+          {balances.isSuccess && balances.data.length === 0 && <p>Nobody owes anything.</p>}
+          <ul className="studio-list">
+            {balances.data?.map((b) => (
+              <li key={b.memberId}>
+                <span>{b.memberName ?? 'Unnamed member'}</span>
+                <span>{Number(b.owed) < 0 ? `${money(String(-Number(b.owed)))} in credit` : money(b.owed)}</span>
+              </li>
+            ))}
+          </ul>
+          <PaymentForm studio={studio} />
+        </section>
+
+        <section className="card stack" aria-label="Prepaid balances">
+          <h2>Prepaid balances</h2>
+          <CappedNote list={storedValues.data} noun="balances" findTheRest={FROM_THE_EXPORT} />
+          <ul className="studio-list">
+            {storedValues.data?.items.map((sv) => (
+              <li key={sv.id}>
+                <span>
+                  {kindLabels[sv.kind]}
+                  {sv.label && ` · ${sv.label}`}
+                  {sv.holderName && ` · ${sv.holderName}`}
+                  {sv.code && ` · ${sv.code}`}
+                  {sv.expiresOn && <span className="badge"> · expires {formatDate(`${sv.expiresOn}T12:00:00`)}</span>}
+                </span>
+                <span>{money(sv.remaining)} left</span>
+              </li>
+            ))}
+          </ul>
+          <SellForm studio={studio} />
+          <UseForm studio={studio} />
+        </section>
+
+        <section className="card stack" aria-label="Payouts">
+          <h2>Payouts and reconciliation</h2>
+          {clearing.isSuccess && clearing.data.length === 0 && <p>Every processor has paid out everything recorded.</p>}
+          <ul className="studio-list">
+            {clearing.data?.map((c) => (
+              <li key={c.provider}>
+                <span>{providerLabels[c.provider]}: taken but not yet paid out</span>
+                <span>{money(c.awaitingPayout)}</span>
+              </li>
+            ))}
+          </ul>
+          <PayoutForm studioId={studioId} />
+          <CappedNote list={payouts.data} noun="payouts" findTheRest={FROM_THE_EXPORT} />
+          <ol className="timeline">
+            {payouts.data?.items.map((p) => (
+              <li key={p.id}>
+                {providerLabels[p.provider]} {p.externalId} · {formatDate(`${p.arrivalOn}T12:00:00`)} · {money(p.gross)} −{' '}
+                {money(p.refunds)} refunds − {money(p.fees)} fees = {money(p.net)}
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <ExportForm studioId={studioId} />
+      </div>
+    );
+  }
+
+  const totalOwed = (balances.data ?? []).reduce((sum, b) => sum + Math.max(0, Number(b.owed)), 0);
+  const totalAwaiting = (clearing.data ?? []).reduce((sum, c) => sum + Number(c.awaitingPayout), 0);
+
   return (
     <div className="stack">
-      <h1>Money</h1>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Money</h1>
+            <HelpButton topic="operations.money" label="Balances, firing cards, payouts & exports" />
+          </div>
+          <p className="badge">Member balances, prepaid firing cards, processor payouts, and double-entry CSV exports.</p>
+        </div>
+      </div>
 
-      <section className="card stack" aria-label="Balances owed">
-        <h2>Who owes what</h2>
-        {balances.isError && <ErrorMessage error={balances.error} />}
-        {balances.isSuccess && balances.data.length === 0 && <p>Nobody owes anything.</p>}
-        <ul className="studio-list">
-          {balances.data?.map((b) => (
-            <li key={b.memberId}>
-              <span>{b.memberName ?? 'Unnamed member'}</span>
-              <span>{Number(b.owed) < 0 ? `${money(String(-Number(b.owed)))} in credit` : money(b.owed)}</span>
-            </li>
-          ))}
-        </ul>
-        <PaymentForm studio={studio} />
-      </section>
+      <div className="wb-grid-3">
+        <div className="card wb-kpi-card" title="Sum of unpaid firing fees and counter clay purchases across all members">
+          <div className="wb-between">
+            <span className="badge">
+              Total owed by members{' '}
+              <HintTooltip
+                term="Total owed"
+                explanation="Unpaid firing fees and clay purchases across members. Record cash, cheque, or card payments below."
+              />
+            </span>
+            <Icon name="wallet" size={18} />
+          </div>
+          <strong className="wb-kpi-value">{money(totalOwed.toFixed(2))}</strong>
+        </div>
+        <div className="card wb-kpi-card" title="Prepaid firing cards, class packs, and gift cards with remaining credit">
+          <div className="wb-between">
+            <span className="badge">
+              Active prepaid cards{' '}
+              <HintTooltip
+                term="Prepaid cards"
+                explanation="Firing cards, class packs, or gift cards bought upfront that members spend down on fees or clay."
+              />
+            </span>
+            <Icon name="shoppingBag" size={18} />
+          </div>
+          <strong className="wb-kpi-value">{storedValues.data?.items.length ?? 0}</strong>
+        </div>
+        <div className="card wb-kpi-card" title="Card payments recorded in Studio Manager that have not yet arrived in a bank deposit">
+          <div className="wb-between">
+            <span className="badge">
+              Awaiting payout{' '}
+              <HintTooltip
+                term="Awaiting payout"
+                explanation="Card payments taken via Square/Stripe/Shopify that haven't hit your bank account deposit report yet."
+              />
+            </span>
+            <Icon name="receipt" size={18} />
+          </div>
+          <strong className="wb-kpi-value">{money(totalAwaiting.toFixed(2))}</strong>
+        </div>
+      </div>
 
-      <section className="card stack" aria-label="Prepaid balances">
-        <h2>Prepaid balances</h2>
-        <CappedNote list={storedValues.data} noun="balances" findTheRest={FROM_THE_EXPORT} />
-        <ul className="studio-list">
-          {storedValues.data?.items.map((sv) => (
-            <li key={sv.id}>
-              <span>
-                {kindLabels[sv.kind]}
-                {sv.label && ` · ${sv.label}`}
-                {sv.holderName && ` · ${sv.holderName}`}
-                {sv.code && ` · ${sv.code}`}
-                {sv.expiresOn && <span className="badge"> · expires {formatDate(`${sv.expiresOn}T12:00:00`)}</span>}
-              </span>
-              <span>{money(sv.remaining)} left</span>
-            </li>
-          ))}
-        </ul>
-        <SellForm studio={studio} />
-        <UseForm studio={studio} />
-      </section>
+      <div className="wb-tabs" role="tablist" aria-label="Money workflows">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'balances'}
+          className={tab === 'balances' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('balances')}
+        >
+          <Icon name="wallet" size={16} />
+          Balances &amp; payments
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'prepaid'}
+          className={tab === 'prepaid' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('prepaid')}
+        >
+          <Icon name="shoppingBag" size={16} />
+          Prepaid cards
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payouts'}
+          className={tab === 'payouts' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('payouts')}
+        >
+          <Icon name="receipt" size={16} />
+          Payouts
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'export'}
+          className={tab === 'export' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('export')}
+        >
+          <Icon name="upload" size={16} />
+          Bookkeeper export
+        </button>
+      </div>
 
-      <section className="card stack" aria-label="Payouts">
-        <h2>Payouts and reconciliation</h2>
-        {clearing.isSuccess && clearing.data.length === 0 && <p>Every processor has paid out everything recorded.</p>}
-        <ul className="studio-list">
-          {clearing.data?.map((c) => (
-            <li key={c.provider}>
-              <span>{providerLabels[c.provider]}: taken but not yet paid out</span>
-              <span>{money(c.awaitingPayout)}</span>
-            </li>
-          ))}
-        </ul>
-        <PayoutForm studioId={studioId} />
-        <CappedNote list={payouts.data} noun="payouts" findTheRest={FROM_THE_EXPORT} />
-        <ol className="timeline">
-          {payouts.data?.items.map((p) => (
-            <li key={p.id}>
-              {providerLabels[p.provider]} {p.externalId} · {formatDate(`${p.arrivalOn}T12:00:00`)} · {money(p.gross)} −{' '}
-              {money(p.refunds)} refunds − {money(p.fees)} fees = {money(p.net)}
-            </li>
-          ))}
-        </ol>
-      </section>
+      {tab === 'balances' && (
+        <section className="card stack" aria-label="Balances owed">
+          <h2>Who owes what</h2>
+          {balances.isError && <ErrorMessage error={balances.error} />}
+          {balances.isSuccess && balances.data.length === 0 && <p>Nobody owes anything.</p>}
+          <ul className="studio-list">
+            {balances.data?.map((b) => (
+              <li key={b.memberId}>
+                <span>{b.memberName ?? 'Unnamed member'}</span>
+                <strong>{Number(b.owed) < 0 ? `${money(String(-Number(b.owed)))} in credit` : money(b.owed)}</strong>
+              </li>
+            ))}
+          </ul>
+          <PaymentForm studio={studio} />
+        </section>
+      )}
 
-      <ExportForm studioId={studioId} />
+      {tab === 'prepaid' && (
+        <section className="card stack" aria-label="Prepaid balances">
+          <h2>Prepaid balances</h2>
+          <CappedNote list={storedValues.data} noun="balances" findTheRest={FROM_THE_EXPORT} />
+          <ul className="studio-list">
+            {storedValues.data?.items.map((sv) => (
+              <li key={sv.id}>
+                <span>
+                  {kindLabels[sv.kind]}
+                  {sv.label && ` · ${sv.label}`}
+                  {sv.holderName && ` · ${sv.holderName}`}
+                  {sv.code && ` · ${sv.code}`}
+                  {sv.expiresOn && <span className="badge"> · expires {formatDate(`${sv.expiresOn}T12:00:00`)}</span>}
+                </span>
+                <strong>{money(sv.remaining)} left</strong>
+              </li>
+            ))}
+          </ul>
+          <div className="wb-grid-2">
+            <div className="card">
+              <SellForm studio={studio} />
+            </div>
+            <div className="card">
+              <UseForm studio={studio} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {tab === 'payouts' && (
+        <section className="card stack" aria-label="Payouts">
+          <h2>Payouts and reconciliation</h2>
+          {clearing.isSuccess && clearing.data.length === 0 && <p>Every processor has paid out everything recorded.</p>}
+          <ul className="studio-list">
+            {clearing.data?.map((c) => (
+              <li key={c.provider}>
+                <span>{providerLabels[c.provider]}: taken but not yet paid out</span>
+                <strong>{money(c.awaitingPayout)}</strong>
+              </li>
+            ))}
+          </ul>
+          <PayoutForm studioId={studioId} />
+          <CappedNote list={payouts.data} noun="payouts" findTheRest={FROM_THE_EXPORT} />
+          <ol className="timeline">
+            {payouts.data?.items.map((p) => (
+              <li key={p.id}>
+                {providerLabels[p.provider]} {p.externalId} · {formatDate(`${p.arrivalOn}T12:00:00`)} · {money(p.gross)} −{' '}
+                {money(p.refunds)} refunds − {money(p.fees)} fees = {money(p.net)}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {tab === 'export' && <ExportForm studioId={studioId} />}
     </div>
   );
 }

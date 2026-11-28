@@ -60,6 +60,8 @@ const background = [
   http.get(`${API}/api/v1/studios/:studioId/glazes/glazecalc/status`, () =>
     HttpResponse.json({ configured: false, connected: false, baseUrl: 'https://glazecalcapp.com' }),
   ),
+  // Members who don't sell work on consignment get a 404 from StudioLayout's background check
+  http.get(`${API}/api/v1/studios/:studioId/my-consignment`, () => new HttpResponse(null, { status: 404 })),
 ];
 
 export const server = setupServer(...background);

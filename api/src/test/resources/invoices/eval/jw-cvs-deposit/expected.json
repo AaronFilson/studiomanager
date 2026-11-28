@@ -1,0 +1,63 @@
+{
+  "documentType": "RECEIPT",
+  "vendorName": "CVS pharmacy",
+  "invoiceNumber": "1622",
+  "orderNumber": "",
+  "invoiceDate": "2019-04-07",
+  "invoiceDatePrinted": "APRIL 7, 2019",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "",
+  "shipping": "",
+  "tax": "",
+  "total": "9.98",
+  "amountPaid": "9.98",
+  "amountDue": "0.00",
+  "payments": [
+    {
+      "date": "2019-04-07",
+      "amount": "9.98",
+      "method": "CARD",
+      "source": "RECEIPT"
+    }
+  ],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "GE OAT/RAIS CKIE 10.6",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "4.09",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "AQFNA WATER 12PK 16.9",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "5.29",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "BOTTLE DEPOSIT",
+      "sku": "",
+      "quantity": "1",
+      "unit": "",
+      "unitPrice": "",
+      "lineTotal": "0.60",
+      "kind": "DEPOSIT",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}

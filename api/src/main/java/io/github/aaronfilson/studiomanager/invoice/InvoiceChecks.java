@@ -83,7 +83,12 @@ final class InvoiceChecks {
       }
       BigDecimal extended =
           line.quantity().multiply(line.unitPrice()).setScale(2, RoundingMode.HALF_UP);
-      if (differsBy(extended, line.lineTotal(), CENT)) {
+      boolean matchesCreditSign =
+          draft.documentType() == DocumentType.CREDIT_MEMO
+              && line.lineTotal().signum() < 0
+              && extended.signum() > 0
+              && !differsBy(extended.negate(), line.lineTotal(), CENT);
+      if (!matchesCreditSign && differsBy(extended, line.lineTotal(), CENT)) {
         problems.add(
             "Line %d: %s × %s is %s, not %s."
                 .formatted(

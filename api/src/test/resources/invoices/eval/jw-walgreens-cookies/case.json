@@ -1,0 +1,8 @@
+{
+  "source": "jenswalter-my-receipts",
+  "sourcePath": "2019/us/retail/walgreens-20190420_006.pdf",
+  "license": "CC0-1.0",
+  "attribution": "JensWalter/my-receipts (CC0 public domain)",
+  "split": "test",
+  "tags": ["public", "real-scan", "receipt", "retail", "sku"]
+}

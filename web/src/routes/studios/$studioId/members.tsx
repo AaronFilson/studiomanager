@@ -32,7 +32,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
 import { dutyLabel, formatDate, formatDateTime, roleLabel } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/members')({
   component: MembersPage,
@@ -40,9 +43,14 @@ export const Route = createFileRoute('/studios/$studioId/members')({
 
 const allDuties: Duty[] = ['TECHNICIAN', 'MONITOR', 'WORK_EXCHANGE', 'VOLUNTEER_OFFICER', 'INSTRUCTOR'];
 
+type MembersTab = 'roster' | 'invite' | 'certs';
+
 function MembersPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const { can } = useCan(studioId);
+  const [tab, setTab] = useState<MembersTab>('roster');
+  const [search, setSearch] = useState('');
   const members = useQuery(listMembersOptions({ path: { studioId } }));
   const managesOwners = can('owners.manage');
   // Built-in and custom roles the caller may give: none that holds more than they do
@@ -52,30 +60,138 @@ function MembersPage() {
   });
   const roles = assignable.data ?? [];
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Members</h1>
+        {managesOwners && members.isSuccess && <BillingContactCard studioId={studioId} members={members.data} />}
+        <EmailInviteForm studioId={studioId} roles={roles} />
+        <InviteForm studioId={studioId} roles={roles} />
+        <OpenInvites studioId={studioId} />
+        {members.isPending && <p>Loading members…</p>}
+        {members.isError && <ErrorMessage error={members.error} />}
+        {members.isSuccess && (
+          <ul className="studio-list">
+            {members.data.map((member) => (
+              <MemberRow
+                key={member.accountId}
+                studioId={studioId}
+                member={member}
+                managesOwners={managesOwners}
+                ownerCount={members.data.filter((m) => m.role === 'OWNER').length}
+                roles={can('members.role.assign') ? roles : []}
+              />
+            ))}
+          </ul>
+        )}
+        <CertificationTypeForm studioId={studioId} />
+      </div>
+    );
+  }
+
+  const q = search.trim().toLowerCase();
+  const filteredMembers = (members.data ?? []).filter(
+    (m) => !q || `${m.displayName ?? ''} ${m.roleName}`.toLowerCase().includes(q),
+  );
+
   return (
     <div className="stack">
-      <h1>Members</h1>
-      {managesOwners && members.isSuccess && <BillingContactCard studioId={studioId} members={members.data} />}
-      <EmailInviteForm studioId={studioId} roles={roles} />
-      <InviteForm studioId={studioId} roles={roles} />
-      <OpenInvites studioId={studioId} />
-      {members.isPending && <p>Loading members…</p>}
-      {members.isError && <ErrorMessage error={members.error} />}
-      {members.isSuccess && (
-        <ul className="studio-list">
-          {members.data.map((member) => (
-            <MemberRow
-              key={member.accountId}
-              studioId={studioId}
-              member={member}
-              managesOwners={managesOwners}
-              ownerCount={members.data.filter((m) => m.role === 'OWNER').length}
-              roles={can('members.role.assign') ? roles : []}
-            />
-          ))}
-        </ul>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Members</h1>
+            <HelpButton topic="admin.members" label="Members, invites, duties & certifications" />
+          </div>
+          <p className="badge">Manage roles, studio duties (monitor, technician), equipment certifications, and invites.</p>
+        </div>
+      </div>
+
+      <div className="wb-tabs" role="tablist" aria-label="Member management">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'roster'}
+          className={tab === 'roster' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('roster')}
+        >
+          <Icon name="users" size={16} />
+          Member directory ({members.data?.length ?? 0})
+        </button>
+        {can('members.invite') && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'invite'}
+            className={tab === 'invite' ? 'wb-tab active' : 'wb-tab'}
+            onClick={() => setTab('invite')}
+          >
+            <Icon name="plus" size={16} />
+            Invite members
+          </button>
+        )}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'certs'}
+          className={tab === 'certs' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('certs')}
+        >
+          <Icon name="shield" size={16} />
+          Certifications &amp; billing
+        </button>
+      </div>
+
+      {tab === 'roster' && (
+        <div className="stack">
+          <div className="wb-toolbar card">
+            <div className="wb-search-row">
+              <Icon name="search" size={17} className="wb-search-icon" />
+              <input
+                data-shortcut-search="true"
+                aria-label="Search members"
+                placeholder="Search member name or role… (Press / to focus)"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+          {members.isPending && <p>Loading members…</p>}
+          {members.isError && <ErrorMessage error={members.error} />}
+          {members.isSuccess && (
+            <div className="card">
+              <ul className="studio-list">
+                {filteredMembers.map((member) => (
+                  <MemberRow
+                    key={member.accountId}
+                    studioId={studioId}
+                    member={member}
+                    managesOwners={managesOwners}
+                    ownerCount={members.data.filter((m) => m.role === 'OWNER').length}
+                    roles={can('members.role.assign') ? roles : []}
+                  />
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       )}
-      <CertificationTypeForm studioId={studioId} />
+
+      {tab === 'invite' && (
+        <div className="stack">
+          <div className="wb-grid-2">
+            <EmailInviteForm studioId={studioId} roles={roles} />
+            <InviteForm studioId={studioId} roles={roles} />
+          </div>
+          <OpenInvites studioId={studioId} />
+        </div>
+      )}
+
+      {tab === 'certs' && (
+        <div className="stack">
+          {managesOwners && members.isSuccess && <BillingContactCard studioId={studioId} members={members.data} />}
+          <CertificationTypeForm studioId={studioId} />
+        </div>
+      )}
     </div>
   );
 }

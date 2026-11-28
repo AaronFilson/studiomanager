@@ -1,0 +1,56 @@
+{
+  "documentType": "INVOICE",
+  "vendorName": "Northwind Logistics LLC",
+  "invoiceNumber": "NWL-20240318-002",
+  "orderNumber": "PO-RB-00441",
+  "invoiceDate": "2024-03-18",
+  "invoiceDatePrinted": "03/18/2024",
+  "invoiceDateYear": "PRINTED",
+  "dueDate": "",
+  "subtotal": "1422.00",
+  "shipping": "85.00",
+  "tax": "92.43",
+  "total": "1599.43",
+  "amountPaid": "",
+  "amountDue": "",
+  "payments": [],
+  "crossedOut": [],
+  "otherPapers": "",
+  "notes": [],
+  "rotation": "0",
+  "lines": [
+    {
+      "description": "Pallet jack, 5500 lb capacity",
+      "sku": "",
+      "quantity": "2",
+      "unit": "",
+      "unitPrice": "489.00",
+      "lineTotal": "978.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Stretch wrap rolls, 18-inch x 1500 ft",
+      "sku": "",
+      "quantity": "12",
+      "unit": "",
+      "unitPrice": "24.50",
+      "lineTotal": "294.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    },
+    {
+      "description": "Warehouse floor tape, yellow, 100 ft",
+      "sku": "",
+      "quantity": "8",
+      "unit": "",
+      "unitPrice": "18.75",
+      "lineTotal": "150.00",
+      "kind": "ITEM",
+      "serialNumbers": [],
+      "unclear": false
+    }
+  ]
+}
