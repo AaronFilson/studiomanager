@@ -1,13 +1,13 @@
 package io.github.aaronfilson.studiomanager.glaze;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import io.github.aaronfilson.studiomanager.glaze.BatchCalculator.WeightUnit;
 import io.github.aaronfilson.studiomanager.glaze.GlazeBook.Line;
 import io.github.aaronfilson.studiomanager.glaze.GlazeBook.LineKind;
 import io.github.aaronfilson.studiomanager.glaze.GlazeBook.Unit;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import net.jqwik.api.ForAll;
@@ -21,6 +21,8 @@ import net.jqwik.api.constraints.Size;
  * fixed gram additions, and kg/g conversions agree within scale rounding.
  */
 class BatchCalculatorPropertyTests {
+
+  private static final BigDecimal TOLERANCE = new BigDecimal("0.000001");
 
   @Property
   void baseLinesSumToBatchSizeAndScaleLinearly(
@@ -39,15 +41,13 @@ class BatchCalculatorPropertyTests {
         baseSum = baseSum.add(once.get(i));
       }
     }
-    assertThat(baseSum.setScale(6, RoundingMode.HALF_UP))
-        .isEqualByComparingTo(batchGrams.setScale(6, RoundingMode.HALF_UP));
+    assertThat(baseSum).isCloseTo(batchGrams, within(TOLERANCE));
 
     List<BigDecimal> twice = BatchCalculator.exact(recipe, batchGrams.multiply(BigDecimal.TWO));
     for (int i = 0; i < recipe.size(); i++) {
       BigDecimal expected =
           recipe.get(i).unit() == Unit.GRAMS ? once.get(i) : once.get(i).multiply(BigDecimal.TWO);
-      assertThat(twice.get(i).setScale(6, RoundingMode.HALF_UP))
-          .isEqualByComparingTo(expected.setScale(6, RoundingMode.HALF_UP));
+      assertThat(twice.get(i)).isCloseTo(expected, within(TOLERANCE));
     }
   }
 
