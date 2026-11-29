@@ -2,6 +2,7 @@ package io.github.aaronfilson.studiomanager.glaze;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import io.github.aaronfilson.studiomanager.glaze.BatchCalculator.WeightUnit;
 import io.github.aaronfilson.studiomanager.glaze.GlazeBook.Line;
@@ -9,7 +10,6 @@ import io.github.aaronfilson.studiomanager.glaze.GlazeBook.LineKind;
 import io.github.aaronfilson.studiomanager.glaze.GlazeBook.Unit;
 import io.github.aaronfilson.studiomanager.platform.InvalidInputException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -83,6 +83,25 @@ class BatchCalculatorTests {
         .isInstanceOf(InvalidInputException.class);
   }
 
+  @Test
+  void exactRationalRatiosDoNotLosePrecisionToIntermediateDivision() {
+    // 82.89 / 86.40 = 307 / 320; at 100.46 g the exact weight is 96.3788125 g.
+    // Dividing sizeGrams / base first rounded 100.46 / 86.40 to 1.162731481481481,
+    // drifting to 96.37881249999996 and straddling a HALF_UP boundary.
+    List<Line> shrunk = List.of(base("A", "3.51"), base("B", "82.89"));
+    List<BigDecimal> once = BatchCalculator.exact(shrunk, new BigDecimal("50.23"));
+    List<BigDecimal> twice = BatchCalculator.exact(shrunk, new BigDecimal("100.46"));
+    assertThat(once.get(1)).isEqualByComparingTo("48.18940625");
+    assertThat(twice.get(1)).isEqualByComparingTo("96.3788125");
+
+    // 81 / 108 = 3 / 4; at 109 g the exact weight is 81.75 g, which rounds HALF_UP to 81.8 g.
+    var halfway =
+        BatchCalculator.scale(
+            List.of(base("A", "81"), base("B", "27")), new BigDecimal("109"), WeightUnit.GRAM);
+    assertThat(weights(halfway)).containsExactly("81.8", "27.3");
+  }
+
+  private static final BigDecimal TOLERANCE = new BigDecimal("0.000001");
   private static final Random RANDOM = new Random(20261105);
 
   @RepeatedTest(200)
@@ -90,8 +109,7 @@ class BatchCalculatorTests {
     List<Line> lines = randomRecipe();
     BigDecimal size = randomSize();
     BigDecimal base = sum(lines, BatchCalculator.exact(lines, size), true);
-    assertThat(base.setScale(6, RoundingMode.HALF_UP))
-        .isEqualByComparingTo(size.setScale(6, RoundingMode.HALF_UP));
+    assertThat(base).isCloseTo(size, within(TOLERANCE));
   }
 
   @RepeatedTest(200)
@@ -103,8 +121,7 @@ class BatchCalculatorTests {
     for (int i = 0; i < lines.size(); i++) {
       BigDecimal expected =
           lines.get(i).unit() == Unit.GRAMS ? once.get(i) : once.get(i).multiply(BigDecimal.TWO);
-      assertThat(twice.get(i).setScale(6, RoundingMode.HALF_UP))
-          .isEqualByComparingTo(expected.setScale(6, RoundingMode.HALF_UP));
+      assertThat(twice.get(i)).isCloseTo(expected, within(TOLERANCE));
     }
   }
 

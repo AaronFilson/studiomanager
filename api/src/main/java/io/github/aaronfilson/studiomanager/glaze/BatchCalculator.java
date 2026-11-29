@@ -73,20 +73,20 @@ public final class BatchCalculator {
 
   /** Each line's weight in grams, unrounded. Visible for the tests. */
   static List<BigDecimal> exact(List<GlazeBook.Line> lines, BigDecimal sizeGrams) {
-    BigDecimal base =
+    BigDecimal baseSum =
         lines.stream()
             .filter(l -> l.kind() == GlazeBook.LineKind.BASE)
             .map(GlazeBook.Line::amount)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
-    if (base.signum() == 0) {
-      base = lines.stream().map(GlazeBook.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-    BigDecimal perPart = sizeGrams.divide(base, MATH);
+    BigDecimal base =
+        baseSum.signum() == 0
+            ? lines.stream().map(GlazeBook.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add)
+            : baseSum;
     return lines.stream()
         .map(line ->
             switch (line.unit()) {
-              case PARTS -> line.amount().multiply(perPart, MATH);
-              case PERCENT -> line.amount().multiply(sizeGrams, MATH).divide(HUNDRED, MATH);
+              case PARTS -> line.amount().multiply(sizeGrams).divide(base, MATH);
+              case PERCENT -> line.amount().multiply(sizeGrams).divide(HUNDRED, MATH);
               case GRAMS -> line.amount();
             })
         .toList();
