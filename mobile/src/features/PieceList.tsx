@@ -57,6 +57,7 @@ export function PieceList({
 }
 
 function PieceRow({ piece, staff, onOpen }: { piece: Piece; staff: boolean; onOpen: (pieceId: string) => void }) {
+  const stageNote = piece.timeline.at(-1)?.note;
   return (
     <Pressable
       accessibilityRole="button"
@@ -77,6 +78,7 @@ function PieceRow({ piece, staff, onOpen }: { piece: Piece; staff: boolean; onOp
             {staff && piece.makerName && <Body muted>{piece.makerName}</Body>}
             <View style={styles.badges}>
               <Badge>{stageLabel(piece.stage)}</Badge>
+              {stageNote && <Badge>{stageNote}</Badge>}
               {piece.overdue && <Badge warning>Past its pickup date</Badge>}
               {piece.stage === 'READY' && piece.holdUntil && !piece.overdue && (
                 <Badge>Collect by {formatDate(piece.holdUntil)}</Badge>

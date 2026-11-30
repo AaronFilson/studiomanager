@@ -1642,3 +1642,114 @@ kbd {
   background: var(--accent);
   color: var(--accent-fg);
 }
+
+/* Printable Firing Slips & Ware-Board Tags */
+.wb-print-slips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.9rem;
+  margin-top: 0.5rem;
+}
+
+.wb-firing-slip {
+  border: 1.5px dashed var(--fg);
+  border-radius: var(--radius);
+  padding: 0.85rem 1rem;
+  background: #fff;
+  color: #111;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  break-inside: avoid;
+}
+
+.wb-slip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 0.4rem;
+}
+
+.wb-slip-number {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.wb-slip-studio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.78rem;
+  color: #444;
+}
+
+.wb-slip-title {
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.wb-slip-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.wb-slip-grid dt {
+  color: #555;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.wb-slip-grid dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.wb-slip-note {
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  background: #f4f4f4;
+  border-radius: 4px;
+}
+
+.wb-slip-writein {
+  font-size: 0.78rem;
+  color: #444;
+  padding-top: 0.35rem;
+}
+
+@media print {
+  body:has(.wb-print-slips) .topbar,
+  body:has(.wb-print-slips) .wb-sidebar,
+  body:has(.wb-print-slips) .wb-shell > .wb-main,
+  body:has(.wb-print-slips) .wb-panel-header,
+  body:has(.wb-print-slips) .wb-no-print {
+    display: none !important;
+  }
+
+  body:has(.wb-print-slips) .wb-backdrop {
+    position: static;
+    background: transparent;
+    padding: 0;
+  }
+
+  body:has(.wb-print-slips) .wb-panel {
+    box-shadow: none;
+    border: 0;
+    max-width: 100%;
+    max-height: none;
+    padding: 0;
+  }
+
+  .wb-print-slips {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+}

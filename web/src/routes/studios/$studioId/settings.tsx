@@ -49,9 +49,9 @@ function SettingsPage() {
       <div className="stack">
         <h1>Settings</h1>
         {fees.isError && <ErrorMessage error={fees.error} />}
-        {fees.isSuccess && <FeeForm key={fees.data.version} studio={studio} current={fees.data} />}
+        {fees.isSuccess && <FeeForm key={`fees-${studio.id}`} studio={studio} current={fees.data} />}
         {policy.isError && <ErrorMessage error={policy.error} />}
-        {policy.isSuccess && <HoldForm key={policy.data.holdDays} studioId={studioId} holdDays={policy.data.holdDays} />}
+        {policy.isSuccess && <HoldForm key={`hold-${studio.id}`} studioId={studioId} holdDays={policy.data.holdDays} />}
         <TaxForm studioId={studioId} />
         <ApiTokensCard studioId={studioId} />
         {can('studio.ai_key.manage') && <AiKeyCard studioId={studioId} />}
@@ -129,9 +129,9 @@ function SettingsPage() {
       {tab === 'fees' && (
         <div className="stack">
           {fees.isError && <ErrorMessage error={fees.error} />}
-          {fees.isSuccess && <FeeForm key={fees.data.version} studio={studio} current={fees.data} />}
+          {fees.isSuccess && <FeeForm key={`fees-${studio.id}`} studio={studio} current={fees.data} />}
           {policy.isError && <ErrorMessage error={policy.error} />}
-          {policy.isSuccess && <HoldForm key={policy.data.holdDays} studioId={studioId} holdDays={policy.data.holdDays} />}
+          {policy.isSuccess && <HoldForm key={`hold-${studio.id}`} studioId={studioId} holdDays={policy.data.holdDays} />}
         </div>
       )}
 

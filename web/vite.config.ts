@@ -46,6 +46,26 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
+    // Shared worker realm avoids re-evaluating React, TanStack Router, and MSW 29 times; setup.ts
+    // resets DOM, React Query clients, localStorage, history, wake state, and MSW handlers per test.
+    isolate: false,
+    deps: {
+      optimizer: {
+        client: {
+          enabled: true,
+          include: [
+            'react',
+            'react-dom',
+            'react-dom/client',
+            '@tanstack/react-query',
+            '@tanstack/react-router',
+            '@testing-library/react',
+            '@testing-library/user-event',
+            '@testing-library/jest-dom/vitest',
+          ],
+        },
+      },
+    },
     // Above the 10 s that findBy may wait (see src/test/setup.ts)
     testTimeout: 30000,
   },

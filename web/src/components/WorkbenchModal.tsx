@@ -7,6 +7,7 @@ interface WorkbenchModalProps {
   title: string;
   subtitle?: string;
   drawer?: boolean;
+  wide?: boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -15,7 +16,15 @@ interface WorkbenchModalProps {
  * Accessible modal or slide-over drawer used in Workbench (Variant B) so forms open on demand
  * instead of stacking open on every page.
  */
-export function WorkbenchModal({ open, title, subtitle, drawer = false, onClose, children }: WorkbenchModalProps) {
+export function WorkbenchModal({
+  open,
+  title,
+  subtitle,
+  drawer = false,
+  wide = false,
+  onClose,
+  children,
+}: WorkbenchModalProps) {
   const titleId = useId();
 
   useEffect(() => {
@@ -42,7 +51,7 @@ export function WorkbenchModal({ open, title, subtitle, drawer = false, onClose,
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={drawer ? 'wb-panel wb-panel-drawer' : 'wb-panel'}
+        className={drawer ? 'wb-panel wb-panel-drawer' : wide ? 'wb-panel wb-panel-wide' : 'wb-panel'}
       >
         <div className="wb-panel-header">
           <div>

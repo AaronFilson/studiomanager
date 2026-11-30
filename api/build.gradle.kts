@@ -146,6 +146,7 @@ tasks.bootJar {
 tasks.withType<Test> {
     useJUnitPlatform()
     maxHeapSize = "2048m"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     // StartupTimeTests runs only when asked: -PstartupRuns=6 (ADR 21)
     val startupRuns = providers.gradleProperty("startupRuns").orElse("0").get()
     systemProperty("studiomanager.startup-runs", startupRuns)

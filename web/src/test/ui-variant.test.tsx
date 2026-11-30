@@ -313,7 +313,7 @@ describe('UI A/B variants (Classic A vs Workbench B)', () => {
     server.use(
       http.get(`${API}/api/v1/studios/:studioId`, () => HttpResponse.json(studio)),
       http.get(`${API}/api/v1/studios/:studioId/supplies`, () => HttpResponse.json([aSupplyItem()])),
-      http.get(`${API}/api/v1/studios/:studioId/supplies/purchase-requests`, () => HttpResponse.json([])),
+      http.get(`${API}/api/v1/studios/:studioId/purchase-requests`, () => HttpResponse.json([])),
       http.get(`${API}/api/v1/studios/:studioId/invoices`, () => HttpResponse.json(capped([]))),
       http.get(`${API}/api/v1/studios/:studioId/today`, () => HttpResponse.json(aToday())),
       http.get(`${API}/api/v1/studios/:studioId/pieces`, () => HttpResponse.json(capped([aPiece()]))),
@@ -441,5 +441,145 @@ describe('UI A/B variants (Classic A vs Workbench B)', () => {
       expect(screen.queryByRole('dialog', { name: 'Book studio space' })).not.toBeInTheDocument();
     });
     expect(booked).toBe(true);
+  });
+
+  it('prints ware-board firing slips, shows shelf notes, and looks up #piece numbers in Ctrl+K', async () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const pieceOnShelfB2 = aPiece({
+      stage: 'READY',
+      nextStages: ['PICKED_UP'],
+      clayBody: 'Speckled Buff',
+      makerMark: 'MM',
+      timeline: [
+        ...aPiece().timeline,
+        {
+          from: 'GLAZED',
+          to: 'READY',
+          note: 'Shelf B2',
+          actorAccountId: 'a2',
+          actorName: 'Olive',
+          actorKind: 'PERSON',
+          occurredAt: '2026-10-21T10:00:00Z',
+        },
+      ],
+    });
+
+    server.use(
+      http.get(`${API}/api/v1/studios/:studioId`, () => HttpResponse.json(studio)),
+      http.get(`${API}/api/v1/studios/:studioId/pieces`, () => HttpResponse.json(capped([pieceOnShelfB2]))),
+      http.get(`${API}/api/v1/studios/:studioId/pieces/:pieceId`, () => HttpResponse.json(pieceOnShelfB2)),
+    );
+
+    try {
+      const { user, router } = renderApp(`/studios/${studio.id}/pieces?ui=b`);
+
+      // Shelf note appears right on the piece card and filters cleanly
+      expect(await screen.findByText('Shelf B2')).toBeInTheDocument();
+      const searchBox = screen.getByLabelText('Search pieces');
+      await user.type(searchBox, 'Shelf B2');
+      expect(screen.getByText('#42')).toBeInTheDocument();
+      await user.clear(searchBox);
+
+      // Select piece and open printable ware-board slip modal
+      await user.click(screen.getByRole('checkbox', { name: 'Select piece 42' }));
+      const batchBar = screen.getByRole('region', { name: 'Batch actions' });
+      await user.click(within(batchBar).getByRole('button', { name: /Print 1 slip/i }));
+
+      const slipModal = screen.getByRole('dialog', { name: 'Firing slip for piece #42' });
+      expect(within(slipModal).getByText('Speckled Buff')).toBeInTheDocument();
+      expect(within(slipModal).getByText(/Shelf \/ firing note: Shelf B2/)).toBeInTheDocument();
+      await user.click(within(slipModal).getByRole('button', { name: /Print now/i }));
+      expect(printSpy).toHaveBeenCalledOnce();
+      await user.click(within(slipModal).getByRole('button', { name: 'Close' }));
+
+      // Ctrl+K instant #42 lookup jumps directly to Piece 42 detail page
+      await user.keyboard('{Control>}k{/Control}');
+      const cmdDialog = screen.getByRole('dialog', { name: /Quick Command & Jump Bar/i });
+      await user.type(within(cmdDialog).getByLabelText('Type a command or page name'), '#42');
+      expect(within(cmdDialog).getByText('Piece #42: Lidded jar')).toBeInTheDocument();
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByRole('heading', { name: 'Piece 42: Lidded jar' })).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(`/studios/${studio.id}/pieces/${pieceOnShelfB2.id}`);
+      expect(screen.getByRole('button', { name: /Print slip/i })).toBeInTheDocument();
+    } finally {
+      printSpy.mockRestore();
+    }
+  });
+
+  it('supports Workbench glaze quick-batch chips and tabbed Payables KPIs', async () => {
+    let batchQuery = '';
+    server.use(
+      http.get(`${API}/api/v1/studios/:studioId`, () => HttpResponse.json(studio)),
+      http.get(`${API}/api/v1/studios/:studioId/glazes/:glazeId`, () =>
+        HttpResponse.json({
+          id: 'g1',
+          ownerKind: 'STUDIO',
+          name: 'Floating Blue',
+          cone: '6',
+          atmosphere: 'OXIDATION',
+          foodSurface: true,
+          targetSpecificGravity: '1.46',
+          sharedWithStudio: false,
+          source: 'MANUAL',
+          lines: [
+            { kind: 'BASE', material: 'Nepheline Syenite', amount: '50', unit: 'PARTS' },
+            { kind: 'BASE', material: 'Silica', amount: '30', unit: 'PARTS' },
+            { kind: 'BASE', material: 'Whiting', amount: '20', unit: 'PARTS' },
+          ],
+          canEdit: true,
+          version: 1,
+          updatedAt: '2026-11-05T12:00:00Z',
+        }),
+      ),
+      http.get(`${API}/api/v1/studios/:studioId/glazes/:glazeId/batch`, ({ request }) => {
+        batchQuery = new URL(request.url).search;
+        return HttpResponse.json({
+          size: '10',
+          unit: 'KILOGRAM',
+          lines: [{ kind: 'BASE', material: 'Nepheline Syenite', weight: '5.000' }],
+          total: '10.000',
+        });
+      }),
+      http.get(`${API}/api/v1/studios/:studioId/payees`, () =>
+        HttpResponse.json(
+          capped([
+            {
+              id: 'p1',
+              name: 'Ana Ruiz',
+              files1099: true,
+              consignorShare: '0.6',
+              discountsFrom: 'SHARED',
+              archived: false,
+              owed: '85.00',
+            },
+          ]),
+        ),
+      ),
+      http.get(`${API}/api/v1/studios/:studioId/consignment-items`, () => HttpResponse.json(capped([]))),
+      http.get(`${API}/api/v1/studios/:studioId/consignment-sales`, () => HttpResponse.json(capped([]))),
+      http.get(`${API}/api/v1/studios/:studioId/payables/1099-nec`, () =>
+        HttpResponse.json({ year: 2026, threshold: '2000', payees: [] }),
+      ),
+    );
+
+    const { user, router } = renderApp(`/studios/${studio.id}/glazes/g1?ui=b`);
+    expect(await screen.findByRole('heading', { name: 'Floating Blue' })).toBeInTheDocument();
+
+    // Tap 10 kg bucket preset chip
+    await user.click(screen.getByRole('button', { name: '10 kg bucket' }));
+    expect(await screen.findByText('10.000 kg')).toBeInTheDocument();
+    expect(batchQuery).toBe('?size=10&unit=KILOGRAM');
+
+    // Switch to Chemistry & UMF tab
+    await user.click(screen.getByRole('tab', { name: /Chemistry & UMF/i }));
+    expect(await screen.findByRole('heading', { name: 'Chemistry & UMF analysis' })).toBeInTheDocument();
+
+    // Navigate to Workbench Payables and inspect KPIs + tabs
+    await router.navigate({ to: '/studios/$studioId/payables', params: { studioId: studio.id } });
+    expect(await screen.findByRole('heading', { name: 'Artists and instructors' })).toBeInTheDocument();
+    expect(screen.getByText('Total owed now')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Batch payout/i }));
+    expect(await screen.findByRole('heading', { name: 'Pay everyone owed' })).toBeInTheDocument();
   });
 });

@@ -21,22 +21,30 @@ const background = [
   // The caller's permissions follow the role of whatever studio the test serves, so a test that
   // sets up "a member's studio" gets a member's permissions without saying so twice
   http.get(`${API}/api/v1/studios/:studioId/me/permissions`, async ({ request, params }) => {
-    // Forward the caller's headers, so a test reading the studio request's token still sees it
-    const studio = await fetch(`${API}/api/v1/studios/${String(params.studioId)}`, { headers: request.headers });
-    if (!studio.ok) {
-      return new HttpResponse(null, { status: studio.status });
+    try {
+      // Forward the caller's headers, so a test reading the studio request's token still sees it
+      const studio = await fetch(`${API}/api/v1/studios/${String(params.studioId)}`, { headers: request.headers });
+      if (!studio.ok) {
+        return new HttpResponse(null, { status: studio.status });
+      }
+      const { myRole } = (await studio.json()) as Studio;
+      return HttpResponse.json(permissionsFor(myRole));
+    } catch {
+      return new HttpResponse(null, { status: 503 });
     }
-    const { myRole } = (await studio.json()) as Studio;
-    return HttpResponse.json(permissionsFor(myRole));
   }),
   // The roles a caller may give, likewise by the studio's role: the built-in ones they hold
   http.get(`${API}/api/v1/studios/:studioId/roles/assignable`, async ({ request, params }) => {
-    const studio = await fetch(`${API}/api/v1/studios/${String(params.studioId)}`, { headers: request.headers });
-    if (!studio.ok) {
-      return new HttpResponse(null, { status: studio.status });
+    try {
+      const studio = await fetch(`${API}/api/v1/studios/${String(params.studioId)}`, { headers: request.headers });
+      if (!studio.ok) {
+        return new HttpResponse(null, { status: studio.status });
+      }
+      const { myRole } = (await studio.json()) as Studio;
+      return HttpResponse.json(assignableFor(myRole));
+    } catch {
+      return new HttpResponse(null, { status: 503 });
     }
-    const { myRole } = (await studio.json()) as Studio;
-    return HttpResponse.json(assignableFor(myRole));
   }),
   http.get(`${API}/api/v1/studios/:studioId/notifications`, () => HttpResponse.json(capped([]))),
   http.get(`${API}/api/v1/studios/:studioId/maintenance/my-tasks`, () => HttpResponse.json([])),
@@ -53,6 +61,7 @@ const background = [
   ),
   // Maintenance forms offer parts from supplies
   http.get(`${API}/api/v1/studios/:studioId/supplies`, () => HttpResponse.json([])),
+  http.get(`${API}/api/v1/studios/:studioId/purchase-requests`, () => HttpResponse.json([])),
   http.get(`${API}/api/v1/studios/:studioId/members/:accountId/statement`, ({ params }) =>
     HttpResponse.json({ memberId: params.accountId, owed: '0', storedValues: [] }),
   ),
@@ -65,3 +74,12 @@ const background = [
 ];
 
 export const server = setupServer(...background);
+
+let listening = false;
+
+export function ensureServerListening(): void {
+  if (!listening) {
+    server.listen({ onUnhandledFrame: 'error' });
+    listening = true;
+  }
+}

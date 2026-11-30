@@ -77,21 +77,22 @@ describe('pieces', () => {
     expect(calls[1]?.query).toBe('?stage=GLAZED');
   });
 
-  it('lets staff move a piece to its next stage, sending the version they saw', async () => {
+  it('lets staff move a piece to its next stage with an optional shelf note, sending the version they saw', async () => {
     const calls = stubApi({
       'GET /api/v1/studios/:studioId/pieces/:pieceId': aPiece(),
       'POST /api/v1/studios/:studioId/pieces/:pieceId/moves': aPiece({ stage: 'BISQUE_FIRED', version: 4 }),
     });
 
     await renderWithQueries(<PieceDetail studioId={studioId} pieceId="p1" staff />);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Move to Bisque fired' }));
+    await fireEvent.changeText(await screen.findByLabelText('Note (optional)'), ' Shelf B2 ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Move to Bisque fired' }));
 
     await waitFor(() =>
       expect(calls).toContainEqual(
         expect.objectContaining({
           method: 'POST',
           path: '/api/v1/studios/s1/pieces/p1/moves',
-          body: { to: 'BISQUE_FIRED', expectedVersion: 3 },
+          body: { to: 'BISQUE_FIRED', expectedVersion: 3, note: 'Shelf B2' },
         }),
       ),
     );

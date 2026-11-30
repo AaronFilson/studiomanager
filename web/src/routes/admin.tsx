@@ -25,7 +25,9 @@ import { useId, useState } from 'react';
 
 import { requireSignIn } from '../auth/requireSignIn';
 import { ErrorMessage } from '../components/ErrorMessage';
+import { Icon } from '../components/Icons';
 import { InvoiceReadersAdmin } from '../components/InvoiceReadersAdmin';
+import { useUiVariant } from '../uiVariant';
 
 /** Running the service: live rate limits, boosts, and the history of every change (ADR 24). */
 export const Route = createFileRoute('/admin')({
@@ -34,16 +36,93 @@ export const Route = createFileRoute('/admin')({
   component: AdminPage,
 });
 
+type AdminTab = 'limits' | 'usage' | 'demo' | 'readers' | 'history';
+
 /** The API decides who may do what here; the page shows what it answers, refusals included. */
 function AdminPage() {
+  const { isWorkbench } = useUiVariant();
+  const [tab, setTab] = useState<AdminTab>('limits');
+
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Admin</h1>
+        <Limits />
+        <ApiUsage />
+        <DemoStudio />
+        <InvoiceReadersAdmin />
+        <History />
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
-      <h1>Admin</h1>
-      <Limits />
-      <ApiUsage />
-      <DemoStudio />
-      <InvoiceReadersAdmin />
-      <History />
+      <div className="wb-page-header">
+        <div>
+          <h1>Admin</h1>
+          <p className="badge">Service-wide rate limits, demo boosts, MCP/token telemetry, invoice readers, and setting history.</p>
+        </div>
+      </div>
+
+      <div className="wb-tabs" role="tablist" aria-label="Platform admin sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'limits'}
+          className={tab === 'limits' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('limits')}
+        >
+          <Icon name="sliders" size={16} />
+          Limits &amp; boosts
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'usage'}
+          className={tab === 'usage' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('usage')}
+        >
+          <Icon name="activity" size={16} />
+          API &amp; MCP usage
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'demo'}
+          className={tab === 'demo' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('demo')}
+        >
+          <Icon name="pottery" size={16} />
+          Demo studio
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'readers'}
+          className={tab === 'readers' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('readers')}
+        >
+          <Icon name="receipt" size={16} />
+          Invoice readers
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          className={tab === 'history' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('history')}
+        >
+          <Icon name="clock" size={16} />
+          History
+        </button>
+      </div>
+
+      {tab === 'limits' && <Limits />}
+      {tab === 'usage' && <ApiUsage />}
+      {tab === 'demo' && <DemoStudio />}
+      {tab === 'readers' && <InvoiceReadersAdmin />}
+      {tab === 'history' && <History />}
     </div>
   );
 }

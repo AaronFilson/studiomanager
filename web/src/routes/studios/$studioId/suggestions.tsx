@@ -5,6 +5,9 @@ import { useId, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/suggestions')({
   component: SuggestionsPage,
@@ -16,17 +19,45 @@ export const Route = createFileRoute('/studios/$studioId/suggestions')({
  */
 function SuggestionsPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const waiting = useQuery(listPendingActionsOptions({ path: { studioId } }));
 
   return (
     <div className="stack">
-      <h1>Assistant suggestions</h1>
-      <p>
-        An assistant connected with a token that has the &ldquo;suggest changes&rdquo; scope can propose these. Nothing changes until
-        someone approves.
-      </p>
+      {isWorkbench ? (
+        <div className="wb-page-header">
+          <div>
+            <div className="wb-inline-icon">
+              <h1>Assistant suggestions</h1>
+              <HelpButton topic="admin.integrations" label="AI assistant MCP proposals & approvals" />
+            </div>
+            <p className="badge">
+              An assistant connected with the &ldquo;suggest changes&rdquo; token scope can propose actions here. Nothing
+              changes in the studio until staff approve.
+            </p>
+          </div>
+          {waiting.data && <span className="wb-pill">{waiting.data.items.length} waiting</span>}
+        </div>
+      ) : (
+        <>
+          <h1>Assistant suggestions</h1>
+          <p>
+            An assistant connected with a token that has the &ldquo;suggest changes&rdquo; scope can propose these. Nothing
+            changes until someone approves.
+          </p>
+        </>
+      )}
       {waiting.isError && <ErrorMessage error={waiting.error} />}
-      {waiting.isSuccess && waiting.data.items.length === 0 && <p>Nothing is waiting.</p>}
+      {waiting.isSuccess && waiting.data.items.length === 0 && (
+        isWorkbench ? (
+          <div className="card wb-empty">
+            <Icon name="sparkles" size={28} />
+            <p>Nothing is waiting.</p>
+          </div>
+        ) : (
+          <p>Nothing is waiting.</p>
+        )
+      )}
       <ul className="studio-list">
         {waiting.data?.items.map((action) => (
           <SuggestionRow key={action.id} studioId={studioId} action={action} />
