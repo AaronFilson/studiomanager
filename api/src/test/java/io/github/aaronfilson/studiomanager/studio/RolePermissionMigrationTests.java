@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.studio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.aaronfilson.studiomanager.IntegrationTest;
+import io.github.aaronfilson.studiomanager.TestcontainersConfiguration;
 import io.github.aaronfilson.studiomanager.platform.tenancy.Permission;
 import io.github.aaronfilson.studiomanager.platform.tenancy.RolePermissions;
 import io.github.aaronfilson.studiomanager.platform.tenancy.StudioRole;
@@ -15,7 +16,6 @@ import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -28,7 +28,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @IntegrationTest
 class RolePermissionMigrationTests {
 
-  @Autowired PostgreSQLContainer postgres;
+  private final PostgreSQLContainer postgres = TestcontainersConfiguration.postgres();
 
   @Test
   void everyStudioIsSeededWithTheCodeDefaults() throws SQLException {

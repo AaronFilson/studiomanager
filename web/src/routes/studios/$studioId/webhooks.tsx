@@ -19,6 +19,10 @@ import { useId, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { WorkbenchModal } from '../../../components/WorkbenchModal';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/webhooks')({
   component: WebhooksPage,
@@ -34,24 +38,78 @@ const subscribable: WebhookEventType[] = [
 
 function WebhooksPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const endpoints = useQuery(listWebhookEndpointsOptions({ path: { studioId } }));
   const [secret, setSecret] = useState<string>();
+  const [addingOpen, setAddingOpen] = useState(false);
+
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Webhooks</h1>
+        <p>
+          Send what happens in the studio to your own tools, such as Zapier, Make or a spreadsheet script. Each event is
+          POSTed as JSON and signed, so the receiver can check it came from here.
+        </p>
+        <ZapierHowTo />
+        {secret && <SecretCard secret={secret} onDone={() => setSecret(undefined)} />}
+        {endpoints.isError && <ErrorMessage error={endpoints.error} />}
+        {endpoints.data?.map((endpoint) => (
+          <EndpointCard key={endpoint.id} studioId={studioId} endpoint={endpoint} onSecret={setSecret} />
+        ))}
+        <AddEndpointForm studioId={studioId} onCreated={setSecret} />
+        <EventTypes studioId={studioId} />
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
-      <h1>Webhooks</h1>
-      <p>
-        Send what happens in the studio to your own tools, such as Zapier, Make or a spreadsheet script. Each event is
-        POSTed as JSON and signed, so the receiver can check it came from here.
-      </p>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Webhooks</h1>
+            <HelpButton topic="admin.integrations" label="Signed webhooks, Zapier & payload schemas" />
+          </div>
+          <p className="badge">
+            Send signed studio events (pieces ready, fees charged, members joined, glazes mixed) to Zapier, Make, or scripts.
+          </p>
+        </div>
+        <button type="button" className="primary wb-btn-icon" onClick={() => setAddingOpen(true)}>
+          <Icon name="plus" size={16} />
+          Add endpoint
+        </button>
+      </div>
+
       <ZapierHowTo />
       {secret && <SecretCard secret={secret} onDone={() => setSecret(undefined)} />}
       {endpoints.isError && <ErrorMessage error={endpoints.error} />}
+      {endpoints.isSuccess && endpoints.data.length === 0 && (
+        <div className="card wb-empty">
+          <Icon name="webhook" size={28} />
+          <p>No webhook endpoints yet.</p>
+        </div>
+      )}
       {endpoints.data?.map((endpoint) => (
         <EndpointCard key={endpoint.id} studioId={studioId} endpoint={endpoint} onSecret={setSecret} />
       ))}
-      <AddEndpointForm studioId={studioId} onCreated={setSecret} />
       <EventTypes studioId={studioId} />
+
+      <WorkbenchModal
+        open={addingOpen}
+        title="Add a webhook endpoint"
+        subtitle="Choose which studio events to deliver over HTTPS."
+        onClose={() => setAddingOpen(false)}
+      >
+        <AddEndpointForm
+          studioId={studioId}
+          plain
+          onCreated={(createdSecret) => {
+            setSecret(createdSecret);
+            setAddingOpen(false);
+          }}
+        />
+      </WorkbenchModal>
     </div>
   );
 }
@@ -84,7 +142,10 @@ function SecretCard({ secret, onDone }: { secret: string; onDone: () => void }) 
         <button
           type="button"
           onClick={() => {
-            void navigator.clipboard.writeText(secret).then(() => setCopied(true));
+            void navigator.clipboard.writeText(secret).then(
+              () => setCopied(true),
+              () => undefined,
+            );
           }}
         >
           {copied ? 'Copied' : 'Copy'}
@@ -97,7 +158,15 @@ function SecretCard({ secret, onDone }: { secret: string; onDone: () => void }) 
   );
 }
 
-function AddEndpointForm({ studioId, onCreated }: { studioId: string; onCreated: (secret: string) => void }) {
+function AddEndpointForm({
+  studioId,
+  plain = false,
+  onCreated,
+}: {
+  studioId: string;
+  plain?: boolean;
+  onCreated: (secret: string) => void;
+}) {
   const id = useId();
   const queryClient = useQueryClient();
   const [url, setUrl] = useState('');
@@ -115,8 +184,8 @@ function AddEndpointForm({ studioId, onCreated }: { studioId: string; onCreated:
 
   return (
     <form
-      className="card stack"
-      aria-labelledby={`${id}-title`}
+      className={plain ? 'stack' : 'card stack'}
+      aria-labelledby={plain ? undefined : `${id}-title`}
       onSubmit={(event) => {
         event.preventDefault();
         create.mutate({
@@ -125,7 +194,7 @@ function AddEndpointForm({ studioId, onCreated }: { studioId: string; onCreated:
         });
       }}
     >
-      <h2 id={`${id}-title`}>Add an endpoint</h2>
+      {!plain && <h2 id={`${id}-title`}>Add an endpoint</h2>}
       <div className="field">
         <label htmlFor={`${id}-url`}>URL</label>
         <input

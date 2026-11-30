@@ -7,16 +7,6 @@ import { preparePhoto } from '../photos';
 import { aPiece, aStudio, renderApp } from './renderApp';
 import { API, capped, server } from './server';
 
-// jsdom has no canvas to shrink images with, so stand in for it
-vi.mock('../photos', () => ({
-  preparePhoto: vi.fn(() =>
-    Promise.resolve({
-      photo: new Blob(['full'], { type: 'image/jpeg' }),
-      thumbnail: new Blob(['thumb'], { type: 'image/jpeg' }),
-    }),
-  ),
-}));
-
 const studio = aStudio({ unitSystem: 'US_CUSTOMARY' });
 
 describe('pieces', () => {

@@ -1,4 +1,5 @@
 import { configureApiClient, type Piece, type Studio } from '@studiomanager/api-client';
+import type { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,6 +10,16 @@ import { type Auth, AuthContext } from '../auth/auth';
 import { createQueryClient } from '../queryClient';
 import { createAppRouter } from '../router';
 import { API } from './server';
+
+const createdClients = new Set<QueryClient>();
+
+export async function cleanupQueryClients(): Promise<void> {
+  for (const client of createdClients) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  createdClients.clear();
+}
 
 export function fakeAuth(overrides: Partial<Auth> = {}): Auth {
   return {
@@ -68,6 +79,7 @@ export function aPiece(overrides: Partial<Piece> = {}): Piece {
 export function renderApp(path: string, auth: Auth = fakeAuth()) {
   configureApiClient({ baseUrl: API, getAccessToken: () => auth.getAccessToken() });
   const queryClient = createQueryClient();
+  createdClients.add(queryClient);
   const router = createAppRouter(queryClient, createMemoryHistory({ initialEntries: [path] }));
   const user = userEvent.setup();
 

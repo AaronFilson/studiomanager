@@ -1,6 +1,7 @@
 import {
   getPieceOptions,
   getPieceQueryKey,
+  getStudioOptions,
   listPiecesQueryKey,
   movePieceMutation,
   type PieceSize,
@@ -11,6 +12,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 
 import { ErrorMessage } from '../../../../components/ErrorMessage';
+import { FiringSlipModal } from '../../../../components/FiringSlipModal';
 import { HelpButton, HintTooltip } from '../../../../components/HelpCenter';
 import { Icon } from '../../../../components/Icons';
 import { PiecePhotos } from '../../../../components/PiecePhotos';
@@ -34,10 +36,12 @@ function PiecePage() {
   const { studioId, pieceId } = Route.useParams();
   const { isWorkbench, recordAction } = useUiVariant();
   const { can } = useCan(studioId);
+  const studio = useQuery(getStudioOptions({ path: { studioId } }));
   const piece = useQuery(getPieceOptions({ path: { studioId, pieceId } }));
   const queryClient = useQueryClient();
   const noteId = useId();
   const [note, setNote] = useState('');
+  const [slipOpen, setSlipOpen] = useState(false);
   const move = useMutation({
     ...movePieceMutation(),
     onSuccess: async (moved) => {
@@ -151,6 +155,7 @@ function PiecePage() {
   }
 
   const stepIdx = PIPELINE_STEPS.indexOf(p.stage as (typeof PIPELINE_STEPS)[number]);
+  const latestNote = p.timeline.at(-1)?.note;
 
   return (
     <article className="stack">
@@ -158,7 +163,7 @@ function PiecePage() {
         <Link to="/studios/$studioId/pieces" params={{ studioId }} className="wb-switch-link">
           ← Back to pieces shelf
         </Link>
-        <HelpButton topic="pieces.stages" label="Piece stages & holds" />
+        <HelpButton topic="pieces.slips" label="Firing slips, shelf notes & stages" />
       </div>
 
       <div className="wb-page-header">
@@ -171,12 +176,24 @@ function PiecePage() {
             Maker: <strong>{p.makerName ?? 'Unnamed member'}</strong>
             {p.makerMark ? ` · Mark: ${p.makerMark}` : ''}
             {p.clayBody ? ` · Clay: ${p.clayBody}` : ''}
+            {latestNote ? ` · Shelf / note: ${latestNote}` : ''}
           </p>
         </div>
-        <span className={p.overdue ? 'wb-pill warning' : 'wb-pill'}>
-          {stageLabel(p.stage)}
-          {p.overdue && ' · past its hold'}
-        </span>
+        <div className="row">
+          <button
+            type="button"
+            className="wb-btn-icon"
+            title="Open printable ware-board slip for this piece"
+            onClick={() => setSlipOpen(true)}
+          >
+            <Icon name="printer" size={16} />
+            Print slip
+          </button>
+          <span className={p.overdue ? 'wb-pill warning' : 'wb-pill'}>
+            {stageLabel(p.stage)}
+            {p.overdue && ' · past its hold'}
+          </span>
+        </div>
       </div>
 
       <ol className="wb-stepper card" aria-label="Firing pipeline progress">
@@ -267,6 +284,13 @@ function PiecePage() {
           ))}
         </ol>
       </section>
+
+      <FiringSlipModal
+        open={slipOpen}
+        studioName={studio.data?.name ?? 'Studio'}
+        pieces={[p]}
+        onClose={() => setSlipOpen(false)}
+      />
     </article>
   );
 }

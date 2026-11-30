@@ -9,6 +9,7 @@ export type HelpTopicId =
   | 'pieces.intake'
   | 'pieces.stages'
   | 'pieces.holds'
+  | 'pieces.slips'
   | 'kilns.loading'
   | 'kilns.logs'
   | 'kilns.care'
@@ -22,8 +23,10 @@ export type HelpTopicId =
   | 'operations.pos'
   | 'operations.invoices'
   | 'operations.money'
+  | 'operations.consignment'
   | 'admin.members'
-  | 'admin.settings';
+  | 'admin.settings'
+  | 'admin.integrations';
 
 export interface HelpArticle {
   id: HelpTopicId;
@@ -145,6 +148,21 @@ export const HELP_TREE: HelpBranch[] = [
         tips: [
           'Filter the Pieces page by "Ready for pickup" or "Unclaimed" during monthly shelf clean-outs.',
         ],
+      },
+      {
+        id: 'pieces.slips',
+        title: 'Printable firing slips & shelf location notes',
+        summary:
+          'Connect physical pots on the shelf to their digital piece numbers with printable ware-board slips and shelf-zone notes.',
+        steps: [
+          'Right after drop-off (or from any piece page), click "Print slip" to open a clean ware-board firing slip showing #Piece, maker, mark, clay, size, and fee.',
+          'To print tags for a whole class or ware board at once, tick several pieces on the Pieces shelf and click "Print slips" in the Batch actions bar.',
+          'When unloading a kiln to the Ready shelf, enter the physical shelf zone (for example, "Shelf B2") in the optional Note box — it appears right on the piece card on both web and mobile.',
+        ],
+        tips: [
+          'Press Ctrl+K and type a piece number like "#42" to jump straight to that pot from anywhere in the studio.',
+        ],
+        shortcuts: ['Ctrl+K then #42 — Instant piece lookup'],
       },
     ],
   },
@@ -346,6 +364,21 @@ export const HELP_TREE: HelpBranch[] = [
         tips: ['A negative "owed" number simply means the member has studio credit on their account.'],
         shortcuts: ['G M — Jump to Money'],
       },
+      {
+        id: 'operations.consignment',
+        title: 'Artists, instructors & consignment shelf',
+        summary:
+          'Track gallery consignment splits, instructor class revenue shares, batch monthly payouts, and US 1099-NEC reporting.',
+        steps: [
+          '"Payees & statements": Add consigned artists (e.g., 60% artist share) or instructors, view date-range statements, and record individual payouts or class earnings.',
+          '"Consignment shelf": Log retail pieces taken in, record sales or returns to the artist, and filter for unsold work past its return date.',
+          '"Batch payout": Pay every artist and instructor owed a positive balance in one atomic cheque or bank-transfer run.',
+          '"1099-NEC": For US studios, review non-network payouts against the annual threshold, spot missing W-9 dates, and export CSV.',
+        ],
+        tips: [
+          'Members who consign work see their own live shelf stock, sales, and owed balance under "My work for sale".',
+        ],
+      },
     ],
   },
   {
@@ -377,6 +410,19 @@ export const HELP_TREE: HelpBranch[] = [
           '"Data export": Download a complete ZIP of CSV spreadsheets for every table in your studio anytime.',
         ],
         tips: ['Your studio data belongs to you — "Download all data" gives you clean spreadsheets with zero lock-in.'],
+      },
+      {
+        id: 'admin.integrations',
+        title: 'Custom roles, CSV import, webhooks & assistant',
+        summary:
+          'Tailor custom staff roles (like Kiln Tech), import existing spreadsheets, connect Zapier/Make webhooks, and review AI assistant proposals.',
+        steps: [
+          '"Roles": Adjust built-in Staff/Member permissions or create custom roles with an audited access-change history.',
+          '"Import CSV": Dry-run check and import member lists (with opening balances) or consigned gallery stock from Google Sheets or Excel.',
+          '"Webhooks": Send signed JSON events (pieces.ready, fee.charged, member.joined, glaze.mixed) to Zapier, Make, or custom scripts.',
+          '"Assistant suggestions": Review and approve or reject purchase requests, maintenance tasks, or notices proposed via scoped MCP tokens.',
+        ],
+        tips: ['CSV imports validate every row first — if even one line has an error, nothing is saved until you fix it.'],
       },
     ],
   },

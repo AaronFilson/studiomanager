@@ -58,4 +58,46 @@ describe('settings', () => {
     expect(await screen.findByRole('heading', { name: 'Firing fees' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Download all data' })).not.toBeInTheDocument();
   });
+
+  it('keeps the saved confirmation visible after updating firing fees and pickup hold days', async () => {
+    const studio = aStudio();
+    server.use(
+      ...settingsHandlers(studio),
+      http.put(`${API}/api/v1/studios/:studioId/fee-schedule`, async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          version: 1,
+          ruleType: body.ruleType,
+          unit: body.unit,
+          rate: body.rate,
+          rounding: body.rounding,
+          minimum: body.minimum,
+          taxCategory: 'FIRING_SERVICE',
+        });
+      }),
+      http.put(`${API}/api/v1/studios/:studioId/piece-policy`, async ({ request }) => {
+        const body = (await request.json()) as { holdDays: number };
+        return HttpResponse.json({ holdDays: body.holdDays });
+      }),
+    );
+
+    const { user } = renderApp(`/studios/${studio.id}/settings`);
+    const rateInput = await screen.findByLabelText('Rate (USD)');
+    await user.type(rateInput, '3.50');
+    const minInput = screen.getByLabelText('Minimum per piece (USD)');
+    await user.clear(minInput);
+    await user.type(minInput, '2.00');
+    await user.click(screen.getByRole('button', { name: 'Save fees' }));
+
+    expect(await screen.findByText('Saved as version 1.')).toBeInTheDocument();
+    expect(screen.getByText(/Version 1\./)).toBeInTheDocument();
+
+    const daysInput = screen.getByLabelText('Hold ready pieces for (days)');
+    await user.clear(daysInput);
+    await user.type(daysInput, '45');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(daysInput).toHaveValue(45);
+  });
 });

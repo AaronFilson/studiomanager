@@ -23,6 +23,7 @@ import { type SubmitEvent, useEffect, useId, useState } from 'react';
 import { CappedNote } from '../../../../components/CappedNote';
 import { INTAKE_DRAWER_OPEN_EVENT } from '../../../../components/CommandPalette';
 import { ErrorMessage } from '../../../../components/ErrorMessage';
+import { FiringSlipModal } from '../../../../components/FiringSlipModal';
 import { HelpButton, HintTooltip } from '../../../../components/HelpCenter';
 import { Icon } from '../../../../components/Icons';
 import { WorkbenchModal } from '../../../../components/WorkbenchModal';
@@ -41,15 +42,23 @@ function shouldOpenIntake(hash: string, searchStr: string): boolean {
   return params.get('intake') === '1';
 }
 
+function initialSearchQuery(hash: string, searchStr: string): string {
+  const cleanHash = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (cleanHash.startsWith('q-')) return decodeURIComponent(cleanHash.slice(2));
+  const params = new URLSearchParams(searchStr.startsWith('?') ? searchStr.slice(1) : searchStr);
+  return params.get('q') ?? '';
+}
+
 function PiecesPage() {
   const { studioId } = Route.useParams();
   const location = useLocation();
   const { isWorkbench, recordAction } = useUiVariant();
   const { data: studio } = useSuspenseQuery(getStudioOptions({ path: { studioId } }));
   const [stage, setStage] = useState<PieceStage | ''>('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => initialSearchQuery(location.hash, location.searchStr));
   const [intakeOpen, setIntakeOpen] = useState(() => shouldOpenIntake(location.hash, location.searchStr));
-  const [justAddedNumber, setJustAddedNumber] = useState<number | null>(null);
+  const [justAddedPiece, setJustAddedPiece] = useState<Piece | null>(null);
+  const [slipPieces, setSlipPieces] = useState<Piece[]>([]);
   const pieces = useQuery(listPiecesOptions({ path: { studioId }, query: stage ? { stage } : undefined }));
   const { can } = useCan(studioId);
   // Whoever moves pieces through the studio sees everyone's, with the maker
@@ -87,15 +96,17 @@ function PiecesPage() {
     );
   }
 
-  const normalizedQuery = search.trim().toLowerCase();
+  const normalizedQuery = search.trim().replace(/^#/, '').toLowerCase();
   const filteredPieces = (pieces.data?.items ?? []).filter((piece) => {
     if (!normalizedQuery) return true;
+    const latestNote = piece.timeline.at(-1)?.note ?? '';
     const haystack = [
       String(piece.number),
       piece.makerName ?? '',
       piece.description ?? '',
       piece.makerMark ?? '',
       piece.clayBody ?? '',
+      latestNote,
     ]
       .join(' ')
       .toLowerCase();
@@ -112,7 +123,7 @@ function PiecesPage() {
           </div>
           <p className="badge">
             {staff
-              ? 'Browse the shelf, filter by firing stage, or select multiple pots to advance them in one click.'
+              ? 'Browse the shelf, filter by firing stage, print ware-board slips, or batch-advance pots in one click.'
               : 'Follow your work from greenware drop-off through bisque and glaze firing to pickup.'}
           </p>
         </div>
@@ -128,11 +139,21 @@ function PiecesPage() {
         </button>
       </div>
 
-      {justAddedNumber !== null && (
-        <p className="wb-banner" aria-live="polite">
-          <Icon name="check" size={16} />
-          Piece {justAddedNumber} is in.
-        </p>
+      {justAddedPiece !== null && (
+        <div className="wb-banner wb-between" role="status" aria-live="polite">
+          <span className="wb-inline-icon">
+            <Icon name="check" size={16} />
+            Piece {justAddedPiece.number} is in.
+          </span>
+          <button
+            type="button"
+            className="wb-btn-icon"
+            onClick={() => setSlipPieces([justAddedPiece])}
+          >
+            <Icon name="printer" size={15} />
+            Print slip for #{justAddedPiece.number}
+          </button>
+        </div>
       )}
 
       <div className="wb-toolbar card stack">
@@ -184,6 +205,7 @@ function PiecesPage() {
           studioId={studioId}
           staff={staff}
           onMoved={() => recordAction('Advanced piece stage')}
+          onPrintSlips={(targets) => setSlipPieces(targets)}
         />
       )}
 
@@ -201,13 +223,20 @@ function PiecesPage() {
         <IntakeForm
           studio={studio}
           plain
-          onAdded={(pieceNumber) => {
+          onAdded={(created) => {
             recordAction('Dropped off piece');
-            setJustAddedNumber(pieceNumber);
+            setJustAddedPiece(created);
             setIntakeOpen(false);
           }}
         />
       </WorkbenchModal>
+
+      <FiringSlipModal
+        open={slipPieces.length > 0}
+        studioName={studio.name}
+        pieces={slipPieces}
+        onClose={() => setSlipPieces([])}
+      />
     </div>
   );
 }
@@ -217,11 +246,13 @@ function WorkbenchPieceShelf({
   studioId,
   staff,
   onMoved,
+  onPrintSlips,
 }: {
   pieces: Piece[];
   studioId: string;
   staff: boolean;
   onMoved: () => void;
+  onPrintSlips: (targets: Piece[]) => void;
 }) {
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -322,6 +353,15 @@ function WorkbenchPieceShelf({
             {selectedPieces.length} {selectedPieces.length === 1 ? 'piece' : 'pieces'} selected
           </strong>
           <div className="row">
+            <button
+              type="button"
+              className="wb-btn-icon"
+              title="Open printable ware-board slips for the selected pieces"
+              onClick={() => onPrintSlips(selectedPieces)}
+            >
+              <Icon name="printer" size={15} />
+              Print {selectedPieces.length} {selectedPieces.length === 1 ? 'slip' : 'slips'}
+            </button>
             {commonNextStages.length > 0 ? (
               commonNextStages.map((nextStage) => (
                 <button
@@ -345,6 +385,7 @@ function WorkbenchPieceShelf({
       <div className="wb-shelf-list">
         {pieces.map((piece) => {
           const primaryNext = piece.nextStages[0];
+          const stageNote = piece.timeline.at(-1)?.note;
           return (
             <div key={piece.id} className="wb-piece-row card">
               <div className="wb-piece-main">
@@ -374,6 +415,11 @@ function WorkbenchPieceShelf({
                       #{piece.number}
                     </Link>
                     <strong>{piece.description ?? piece.makerMark ?? 'Untitled piece'}</strong>
+                    {stageNote && (
+                      <span className="wb-pill" title={`Shelf / stage note: ${stageNote}`}>
+                        {stageNote}
+                      </span>
+                    )}
                   </div>
                   <div className="wb-piece-sub">
                     {staff && <span>{piece.makerName ?? 'Unnamed member'}</span>}
@@ -479,7 +525,7 @@ function IntakeForm({
 }: {
   studio: Studio;
   plain?: boolean;
-  onAdded?: (pieceNumber: number) => void;
+  onAdded?: (created: Piece) => void;
 }) {
   const id = useId();
   const queryClient = useQueryClient();
@@ -515,7 +561,7 @@ function IntakeForm({
       setWeight('');
       quote.reset();
       await queryClient.invalidateQueries({ queryKey: listPiecesQueryKey({ path: { studioId: studio.id } }) });
-      onAdded?.(created.number);
+      onAdded?.(created);
     },
   });
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import io.github.aaronfilson.studiomanager.IntegrationTest;
+import io.github.aaronfilson.studiomanager.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -15,7 +16,7 @@ class RowLevelSecurityGuardTests {
 
   @Autowired RowLevelSecurityGuard guard;
 
-  @Autowired PostgreSQLContainer postgres;
+  private final PostgreSQLContainer postgres = TestcontainersConfiguration.postgres();
 
   @Test
   void acceptsTheApplicationLogin() {

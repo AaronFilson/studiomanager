@@ -1,7 +1,9 @@
-import { useCan } from '@studiomanager/api-client';
+import { type Piece, useCan } from '@studiomanager/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { stageLabel } from '../labels';
 import { useUiVariant } from '../uiVariant';
 import { type HelpTopicId, useHelpCenter } from './HelpCenter';
 import { Icon, type IconName } from './Icons';
@@ -41,11 +43,15 @@ function topicForPath(pathname: string): HelpTopicId {
   if (pathname.includes('/kilns')) return 'kilns.loading';
   if (pathname.includes('/glazes')) return 'glazes.recipes';
   if (pathname.includes('/supplies')) return 'operations.supplies';
-  if (pathname.includes('/money') || pathname.includes('/payables')) return 'operations.money';
+  if (pathname.includes('/payables') || pathname.includes('/my-consignment')) return 'operations.consignment';
+  if (pathname.includes('/money')) return 'operations.money';
   if (pathname.includes('/calendar')) return 'schedule.calendar';
   if (pathname.includes('/roster')) return 'schedule.roster';
   if (pathname.includes('/maintenance')) return 'schedule.maintenance';
-  if (pathname.includes('/members') || pathname.includes('/roles')) return 'admin.members';
+  if (pathname.includes('/members')) return 'admin.members';
+  if (pathname.includes('/roles') || pathname.includes('/import') || pathname.includes('/webhooks') || pathname.includes('/suggestions')) {
+    return 'admin.integrations';
+  }
   if (pathname.includes('/settings')) return 'admin.settings';
   return 'getting-started.tour';
 }
@@ -253,10 +259,24 @@ function StudioCommandList({
   onDone: () => void;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
+  const pathname = useLocation().pathname;
+  const queryClient = useQueryClient();
   const { can } = useCan(studioId);
   const { openHelp } = useHelpCenter();
   const { isWorkbench, setVariant } = useUiVariant();
+
+  const cachedPieces = useMemo<Piece[]>(() => {
+    const entries = queryClient.getQueriesData<{ items?: Piece[] }>({
+      queryKey: [{ _id: 'listPieces', path: { studioId } }],
+    });
+    const byId = new Map<string, Piece>();
+    for (const [, data] of entries) {
+      for (const piece of data?.items ?? []) {
+        byId.set(piece.id, piece);
+      }
+    }
+    return [...byId.values()];
+  }, [queryClient, studioId]);
 
   const commands = useMemo<CommandItem[]>(() => {
     const go = (to: string, hash?: string) => {
@@ -264,7 +284,41 @@ function StudioCommandList({
       void navigate({ to: to as '/studios/$studioId', params: { studioId }, ...(hash ? { hash } : {}) });
     };
 
-    const list: CommandItem[] = [
+    const list: CommandItem[] = [];
+    const trimmed = query.trim();
+    const numMatch = /^#?(\d+)$/.exec(trimmed);
+
+    for (const piece of cachedPieces.slice(0, 50)) {
+      const latestNote = piece.timeline.at(-1)?.note;
+      list.push({
+        id: `piece-${piece.id}`,
+        label: `Piece #${String(piece.number)}: ${piece.description ?? piece.makerMark ?? 'Untitled piece'}`,
+        hint: [piece.makerName, stageLabel(piece.stage), latestNote].filter(Boolean).join(' · '),
+        icon: 'pottery',
+        shortcut: `#${String(piece.number)}`,
+        run: () => {
+          onDone();
+          void navigate({
+            to: '/studios/$studioId/pieces/$pieceId',
+            params: { studioId, pieceId: piece.id },
+          });
+        },
+      });
+    }
+
+    if (numMatch?.[1] && !cachedPieces.some((p) => String(p.number) === numMatch[1])) {
+      const num = numMatch[1];
+      list.push({
+        id: `find-piece-${num}`,
+        label: `Find piece #${num} on the shelf`,
+        hint: `Open Pieces shelf filtered to #${num}`,
+        icon: 'search',
+        shortcut: `#${num}`,
+        run: () => go('/studios/$studioId/pieces', `q-${num}`),
+      });
+    }
+
+    list.push(
       {
         id: 'drop-off',
         label: 'Drop off a piece',
@@ -273,7 +327,7 @@ function StudioCommandList({
         shortcut: 'N',
         run: () => {
           onDone();
-          if (location.pathname === `/studios/${studioId}/pieces`) {
+          if (pathname === `/studios/${studioId}/pieces`) {
             window.dispatchEvent(new CustomEvent(INTAKE_DRAWER_OPEN_EVENT));
           } else {
             void navigate({ to: '/studios/$studioId/pieces', params: { studioId }, hash: 'intake' });
@@ -288,7 +342,7 @@ function StudioCommandList({
         shortcut: 'G O',
         run: () => go('/studios/$studioId'),
       },
-    ];
+    );
 
     if (can('today.read')) {
       list.push({
@@ -419,7 +473,7 @@ function StudioCommandList({
         shortcut: '?',
         run: () => {
           onDone();
-          openHelp(topicForPath(location.pathname));
+          openHelp(topicForPath(pathname));
         },
       },
       {
@@ -435,7 +489,7 @@ function StudioCommandList({
     );
 
     return list;
-  }, [can, isWorkbench, location.pathname, navigate, onDone, openHelp, setVariant, studioId]);
+  }, [cachedPieces, can, isWorkbench, navigate, onDone, openHelp, pathname, query, setVariant, studioId]);
 
   return (
     <CommandListView

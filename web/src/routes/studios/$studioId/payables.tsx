@@ -32,11 +32,17 @@ import { useId, useState } from 'react';
 
 import { CappedNote } from '../../../components/CappedNote';
 import { ErrorMessage, errorText } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
+import { WorkbenchModal } from '../../../components/WorkbenchModal';
 import { formatDate, formatMoney, providerLabels, providers } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/payables')({
   component: PayablesPage,
 });
+
+type PayablesTab = 'payees' | 'consignment' | 'payout' | 'nec';
 
 const methods: PaymentMethod[] = ['CHECK', 'BANK_TRANSFER', 'CASH', 'PAYPAL', 'STRIPE', 'STUDIO_CREDIT'];
 const methodLabels: Record<PaymentMethod, string> = {
@@ -63,55 +69,208 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 function PayablesPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const { data: studio } = useSuspenseQuery(getStudioOptions({ path: { studioId } }));
   const payees = useQuery(listPayeesOptions({ path: { studioId } }));
   const [selected, setSelected] = useState<string>();
+  const [tab, setTab] = useState<PayablesTab>('payees');
+  const [addingPayee, setAddingPayee] = useState(false);
   const money = (amount: string) => formatMoney(amount, studio.currency);
   const active = payees.data?.items.filter((p) => !p.archived) ?? [];
   const chosen = payees.data?.items.find((p) => p.id === selected);
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Artists and instructors</h1>
+
+        <section className="card stack" aria-label="Who the studio owes">
+          <h2>Who the studio owes</h2>
+          {payees.isError && <ErrorMessage error={payees.error} />}
+          {payees.isSuccess && payees.data.items.length === 0 && (
+            <p>No one yet. Add the artists whose work you sell and the instructors you share class takings with.</p>
+          )}
+          <CappedNote list={payees.data} order="first" noun="payees" findTheRest={FROM_THE_EXPORT} />
+          <ul className="studio-list">
+            {payees.data?.items.map((p) => (
+              <li key={p.id}>
+                <span>
+                  <button type="button" className="link" onClick={() => setSelected(p.id)} aria-pressed={p.id === selected}>
+                    {p.name}
+                  </button>
+                  {p.consignorShare && ` · ${percent(p.consignorShare)} to the artist`}
+                  {p.files1099 && !p.w9ReceivedOn && <span className="badge"> · W-9 missing</span>}
+                  {p.archived && <span className="badge"> · archived</span>}
+                </span>
+                <span>{Number(p.owed) < 0 ? `owes ${money(String(-Number(p.owed)))}` : money(p.owed)}</span>
+              </li>
+            ))}
+          </ul>
+          <PayeeForm studio={studio} key="new" />
+        </section>
+
+        {chosen && <PayeePanel key={chosen.id} studio={studio} payee={chosen} />}
+
+        <ConsignmentSection studio={studio} payees={active} />
+
+        <PaymentRun studio={studio} payees={active} />
+
+        {studio.country === 'US' && <NecSection studioId={studioId} money={money} />}
+      </div>
+    );
+  }
+
+  const totalOwed = active.reduce((sum, p) => sum + Math.max(0, Number(p.owed)), 0);
+  const owedCount = active.filter((p) => Number(p.owed) > 0).length;
+  const missingW9Count = active.filter((p) => p.files1099 && !p.w9ReceivedOn).length;
+
   return (
     <div className="stack">
-      <h1>Artists and instructors</h1>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Artists and instructors</h1>
+            <HelpButton topic="operations.consignment" label="Consignment splits, instructor shares & payouts" />
+          </div>
+          <p className="badge">
+            Manage consigned gallery work, instructor class shares, monthly cheque/transfer runs, and 1099-NEC filings.
+          </p>
+        </div>
+        <button type="button" className="primary wb-btn-icon" onClick={() => setAddingPayee(true)}>
+          <Icon name="plus" size={16} />
+          Add a payee
+        </button>
+      </div>
 
-      <section className="card stack" aria-label="Who the studio owes">
-        <h2>Who the studio owes</h2>
-        {payees.isError && <ErrorMessage error={payees.error} />}
-        {payees.isSuccess && payees.data.items.length === 0 && (
-          <p>No one yet. Add the artists whose work you sell and the instructors you share class takings with.</p>
+      <div className="wb-kpi-grid">
+        <div className="card wb-kpi-card">
+          <span className="badge">Total owed now</span>
+          <strong className="wb-kpi-value">{money(totalOwed.toFixed(2))}</strong>
+        </div>
+        <div className="card wb-kpi-card">
+          <span className="badge">Active artists &amp; instructors</span>
+          <strong className="wb-kpi-value">{active.length}</strong>
+        </div>
+        <div className="card wb-kpi-card">
+          <span className="badge">Ready for payout</span>
+          <strong className="wb-kpi-value">{owedCount}</strong>
+        </div>
+        {studio.country === 'US' && (
+          <div className="card wb-kpi-card">
+            <span className="badge">Missing W-9s</span>
+            <strong className="wb-kpi-value">{missingW9Count}</strong>
+          </div>
         )}
-        <CappedNote list={payees.data} order="first" noun="payees" findTheRest={FROM_THE_EXPORT} />
-        <ul className="studio-list">
-          {payees.data?.items.map((p) => (
-            <li key={p.id}>
-              <span>
-                <button type="button" className="link" onClick={() => setSelected(p.id)} aria-pressed={p.id === selected}>
-                  {p.name}
-                </button>
-                {p.consignorShare && ` · ${percent(p.consignorShare)} to the artist`}
-                {p.files1099 && !p.w9ReceivedOn && <span className="badge"> · W-9 missing</span>}
-                {p.archived && <span className="badge"> · archived</span>}
-              </span>
-              <span>{Number(p.owed) < 0 ? `owes ${money(String(-Number(p.owed)))}` : money(p.owed)}</span>
-            </li>
-          ))}
-        </ul>
-        <PayeeForm studio={studio} key="new" />
-      </section>
+      </div>
 
-      {chosen && <PayeePanel key={chosen.id} studio={studio} payee={chosen} />}
+      <div className="wb-tabs" role="tablist" aria-label="Payables sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payees'}
+          className={tab === 'payees' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('payees')}
+        >
+          <Icon name="users" size={16} />
+          Payees &amp; statements
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'consignment'}
+          className={tab === 'consignment' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('consignment')}
+        >
+          <Icon name="shoppingBag" size={16} />
+          Consignment shelf
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payout'}
+          className={tab === 'payout' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('payout')}
+        >
+          <Icon name="wallet" size={16} />
+          Batch payout
+          {owedCount > 0 && <span className="wb-count-badge">{owedCount}</span>}
+        </button>
+        {studio.country === 'US' && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'nec'}
+            className={tab === 'nec' ? 'wb-tab active' : 'wb-tab'}
+            onClick={() => setTab('nec')}
+          >
+            <Icon name="receipt" size={16} />
+            1099-NEC
+          </button>
+        )}
+      </div>
 
-      <ConsignmentSection studio={studio} payees={active} />
+      {tab === 'payees' && (
+        <div className="stack">
+          <section className="card stack" aria-label="Who the studio owes">
+            <h2>Who the studio owes</h2>
+            {payees.isError && <ErrorMessage error={payees.error} />}
+            {payees.isSuccess && payees.data.items.length === 0 && (
+              <p>No one yet. Add the artists whose work you sell and the instructors you share class takings with.</p>
+            )}
+            <CappedNote list={payees.data} order="first" noun="payees" findTheRest={FROM_THE_EXPORT} />
+            <ul className="studio-list">
+              {payees.data?.items.map((p) => (
+                <li key={p.id}>
+                  <span>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => setSelected(p.id)}
+                      aria-pressed={p.id === selected}
+                    >
+                      {p.name}
+                    </button>
+                    {p.consignorShare && ` · ${percent(p.consignorShare)} to the artist`}
+                    {p.files1099 && !p.w9ReceivedOn && <span className="badge"> · W-9 missing</span>}
+                    {p.archived && <span className="badge"> · archived</span>}
+                  </span>
+                  <span>{Number(p.owed) < 0 ? `owes ${money(String(-Number(p.owed)))}` : money(p.owed)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {chosen && <PayeePanel key={chosen.id} studio={studio} payee={chosen} />}
+        </div>
+      )}
 
-      <PaymentRun studio={studio} payees={active} />
+      {tab === 'consignment' && <ConsignmentSection studio={studio} payees={active} />}
 
-      {studio.country === 'US' && <NecSection studioId={studioId} money={money} />}
+      {tab === 'payout' &&
+        (owedCount > 0 ? (
+          <PaymentRun studio={studio} payees={active} />
+        ) : (
+          <div className="card wb-empty">
+            <Icon name="check" size={28} />
+            <p>All artists and instructors are settled up right now.</p>
+          </div>
+        ))}
+
+      {tab === 'nec' && studio.country === 'US' && <NecSection studioId={studioId} money={money} />}
+
+      <WorkbenchModal
+        open={addingPayee}
+        title="Add an artist or instructor"
+        subtitle="Set optional consignment split terms and 1099-NEC / W-9 tracking."
+        onClose={() => setAddingPayee(false)}
+      >
+        <PayeeForm studio={studio} key="wb-new" onSaved={() => setAddingPayee(false)} />
+      </WorkbenchModal>
     </div>
   );
 }
 
 /** Adds a payee, or (given one) edits it. */
-function PayeeForm({ studio, payee }: { studio: Studio; payee?: Payee }) {
+function PayeeForm({ studio, payee, onSaved }: { studio: Studio; payee?: Payee; onSaved?: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
   const members = useQuery(listMembersOptions({ path: { studioId: studio.id } }));
@@ -134,6 +293,7 @@ function PayeeForm({ studio, payee }: { studio: Studio; payee?: Payee }) {
       setDays('');
     }
     await queryClient.invalidateQueries();
+    onSaved?.();
   };
   const create = useMutation({ ...createPayeeMutation(), onSuccess });
   const update = useMutation({ ...updatePayeeMutation(), onSuccess });

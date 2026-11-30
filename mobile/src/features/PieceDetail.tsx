@@ -1,9 +1,10 @@
 import { getPieceOptions, movePieceMutation, type Piece } from '@studiomanager/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { formatDate, formatDateTime, formatMoney, stageLabel } from '../labels';
-import { Badge, Body, Button, Card, ErrorText, Loading, Title } from '../ui';
+import { Badge, Body, Button, Card, ErrorText, Field, Loading, Title } from '../ui';
 import { PiecePhotos } from './PiecePhotos';
 
 export function PieceDetail({ studioId, pieceId, staff }: { studioId: string; pieceId: string; staff: boolean }) {
@@ -12,7 +13,7 @@ export function PieceDetail({ studioId, pieceId, staff }: { studioId: string; pi
   if (piece.isPending) return <Loading />;
   if (piece.isError) return <ErrorText error={piece.error} />;
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Title>
         Piece {piece.data.number}
         {piece.data.description ? `: ${piece.data.description}` : ''}
@@ -25,8 +26,8 @@ export function PieceDetail({ studioId, pieceId, staff }: { studioId: string; pi
       {staff && <Moves studioId={studioId} piece={piece.data} />}
       <PiecePhotos studioId={studioId} piece={piece.data} />
       <Title>History</Title>
-      {piece.data.timeline.map((event) => (
-        <Card key={`${event.occurredAt}-${event.to}`}>
+      {piece.data.timeline.map((event, index) => (
+        <Card key={`${event.occurredAt}-${event.to}-${String(index)}`}>
           <Body>{stageLabel(event.to)}</Body>
           <Body muted>
             {formatDateTime(event.occurredAt)}
@@ -52,17 +53,29 @@ function Details({ piece }: { piece: Piece }) {
   );
 }
 
-/** Staff move a piece to any of the stages it can go to next. */
+/** Staff move a piece to any of the stages it can go to next, with an optional shelf or firing note. */
 function Moves({ studioId, piece }: { studioId: string; piece: Piece }) {
   const queryClient = useQueryClient();
+  const [note, setNote] = useState('');
   const move = useMutation({
     ...movePieceMutation(),
     // Lists, the piece and the Today counts all change
-    onSuccess: () => queryClient.invalidateQueries(),
+    onSuccess: async () => {
+      setNote('');
+      await queryClient.invalidateQueries();
+    },
   });
   if (piece.nextStages.length === 0) return null;
+  const trimmedNote = note.trim();
   return (
     <View style={styles.moves}>
+      <Field
+        label="Note (optional)"
+        value={note}
+        onChangeText={setNote}
+        maxLength={500}
+        placeholder="Shelf B2, cone 6…"
+      />
       {piece.nextStages.map((to) => (
         <Button
           key={to}
@@ -70,7 +83,10 @@ function Moves({ studioId, piece }: { studioId: string; piece: Piece }) {
           disabled={move.isPending}
           label={`Move to ${stageLabel(to)}`}
           onPress={() =>
-            move.mutate({ path: { studioId, pieceId: piece.id }, body: { to, expectedVersion: piece.version } })
+            move.mutate({
+              path: { studioId, pieceId: piece.id },
+              body: { to, expectedVersion: piece.version, ...(trimmedNote ? { note: trimmedNote } : {}) },
+            })
           }
         />
       ))}

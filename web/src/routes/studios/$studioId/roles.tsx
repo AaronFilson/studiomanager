@@ -22,7 +22,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { type SubmitEvent, useId, useState } from 'react';
 
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
 import { dutyLabel, formatDateTime, roleLabel } from '../../../labels';
+import { useUiVariant } from '../../../uiVariant';
 
 /**
  * The owners' roles page: what each role may do, custom roles such as "Kiln tech", and every change
@@ -32,8 +35,12 @@ export const Route = createFileRoute('/studios/$studioId/roles')({
   component: RolesPage,
 });
 
+type RolesTab = 'matrix' | 'create' | 'history';
+
 function RolesPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
+  const [tab, setTab] = useState<RolesTab>('matrix');
   const { can } = useCan(studioId);
   const allowed = can('studio.roles.manage');
   const catalogue = useQuery({ ...listRolesOptions({ path: { studioId } }), enabled: allowed });
@@ -49,30 +56,106 @@ function RolesPage() {
     );
   }
 
+  if (!isWorkbench) {
+    return (
+      <div className="stack">
+        <h1>Roles</h1>
+        <p className="badge">
+          Choose what each role may do. Owners always hold every permission. A person&apos;s duties can add a few more.
+          Changes apply within a minute.
+        </p>
+        {catalogue.isPending && <p>Loading roles…</p>}
+        {catalogue.isError && <ErrorMessage error={catalogue.error} />}
+        {catalogue.isSuccess &&
+          catalogue.data.roles.map((role) =>
+            role.editable ? (
+              <RoleForm
+                key={`${role.id}:${role.name}:${role.permissions.join(',')}`}
+                studioId={studioId}
+                role={role}
+                areas={catalogue.data.areas}
+              />
+            ) : (
+              <OwnerCard key={role.id} role={role} />
+            ),
+          )}
+        {catalogue.isSuccess && <NewRoleForm studioId={studioId} roles={catalogue.data.roles} />}
+        {catalogue.isSuccess && <History studioId={studioId} areas={catalogue.data.areas} roles={catalogue.data.roles} />}
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
-      <h1>Roles</h1>
-      <p className="badge">
-        Choose what each role may do. Owners always hold every permission. A person&apos;s duties can add a few more.
-        Changes apply within a minute.
-      </p>
+      <div className="wb-page-header">
+        <div>
+          <div className="wb-inline-icon">
+            <h1>Roles</h1>
+            <HelpButton topic="admin.integrations" label="Custom roles & permission audit history" />
+          </div>
+          <p className="badge">
+            Choose what each role may do, create custom roles such as &ldquo;Kiln tech&rdquo;, and audit access changes.
+          </p>
+        </div>
+      </div>
+
+      <div className="wb-tabs" role="tablist" aria-label="Role management sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'matrix'}
+          className={tab === 'matrix' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('matrix')}
+        >
+          <Icon name="shield" size={16} />
+          Roles &amp; permissions
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'create'}
+          className={tab === 'create' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('create')}
+        >
+          <Icon name="plus" size={16} />
+          Make a custom role
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'history'}
+          className={tab === 'history' ? 'wb-tab active' : 'wb-tab'}
+          onClick={() => setTab('history')}
+        >
+          <Icon name="clock" size={16} />
+          Access history
+        </button>
+      </div>
+
       {catalogue.isPending && <p>Loading roles…</p>}
       {catalogue.isError && <ErrorMessage error={catalogue.error} />}
-      {catalogue.isSuccess &&
-        catalogue.data.roles.map((role) =>
-          role.editable ? (
-            <RoleForm
-              key={`${role.id}:${role.name}:${role.permissions.join(',')}`}
-              studioId={studioId}
-              role={role}
-              areas={catalogue.data.areas}
-            />
-          ) : (
-            <OwnerCard key={role.id} role={role} />
-          ),
-        )}
-      {catalogue.isSuccess && <NewRoleForm studioId={studioId} roles={catalogue.data.roles} />}
-      {catalogue.isSuccess && <History studioId={studioId} areas={catalogue.data.areas} roles={catalogue.data.roles} />}
+      {catalogue.isSuccess && tab === 'matrix' && (
+        <div className="stack">
+          {catalogue.data.roles.map((role) =>
+            role.editable ? (
+              <RoleForm
+                key={`${role.id}:${role.name}:${role.permissions.join(',')}`}
+                studioId={studioId}
+                role={role}
+                areas={catalogue.data.areas}
+              />
+            ) : (
+              <OwnerCard key={role.id} role={role} />
+            ),
+          )}
+        </div>
+      )}
+      {catalogue.isSuccess && tab === 'create' && (
+        <NewRoleForm studioId={studioId} roles={catalogue.data.roles} onCreated={() => setTab('matrix')} />
+      )}
+      {catalogue.isSuccess && tab === 'history' && (
+        <History studioId={studioId} areas={catalogue.data.areas} roles={catalogue.data.roles} />
+      )}
     </div>
   );
 }
@@ -244,7 +327,15 @@ function PermissionChoices({
  * Make a custom role: a name and the built-in role it sits at, starting from what that role holds
  * now. Its permissions are then edited in its own form.
  */
-function NewRoleForm({ studioId, roles }: { studioId: string; roles: Role[] }) {
+function NewRoleForm({
+  studioId,
+  roles,
+  onCreated,
+}: {
+  studioId: string;
+  roles: Role[];
+  onCreated?: () => void;
+}) {
   const id = useId();
   const refresh = useRefreshRoles(studioId);
   const [name, setName] = useState('');
@@ -254,6 +345,7 @@ function NewRoleForm({ studioId, roles }: { studioId: string; roles: Role[] }) {
     onSuccess: async () => {
       setName('');
       await refresh();
+      onCreated?.();
     },
   });
   const startingFrom = roles.find((role) => !role.custom && role.role === base)?.permissions ?? [];

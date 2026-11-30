@@ -10,7 +10,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 
 import { ErrorMessage } from '../../../components/ErrorMessage';
+import { HelpButton } from '../../../components/HelpCenter';
+import { Icon } from '../../../components/Icons';
 import { guessColumn, parseCsv } from '../../../csv';
+import { useUiVariant } from '../../../uiVariant';
 
 export const Route = createFileRoute('/studios/$studioId/import')({
   component: ImportPage,
@@ -57,6 +60,7 @@ const FIRST_LINE = 2;
 
 function ImportPage() {
   const { studioId } = Route.useParams();
+  const { isWorkbench } = useUiVariant();
   const id = useId();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<Kind>('members');
@@ -119,10 +123,43 @@ function ImportPage() {
   }
 
   const errors = checked?.rows.filter((r) => r.outcome === 'ERROR').length ?? 0;
+  const activeStep = checked?.committed ? 3 : headers.length > 0 ? 2 : 1;
 
   return (
     <div className="stack">
-      <h1>Import from a spreadsheet</h1>
+      {isWorkbench ? (
+        <>
+          <div className="wb-page-header">
+            <div>
+              <div className="wb-inline-icon">
+                <h1>Import from a spreadsheet</h1>
+                <HelpButton topic="admin.integrations" label="CSV spreadsheet import & dry-run check" />
+              </div>
+              <p className="badge">
+                Bring member lists (with opening balances) or consigned gallery stock from Google Sheets, Excel, or Airtable.
+              </p>
+            </div>
+          </div>
+          <ol className="wb-stepper card" aria-label="CSV import steps">
+            {[
+              { step: 1, label: 'Choose CSV file' },
+              { step: 2, label: 'Match columns & check' },
+              { step: 3, label: 'Import complete' },
+            ].map(({ step, label }) => {
+              const done = step < activeStep || Boolean(checked?.committed);
+              const current = step === activeStep && !checked?.committed;
+              return (
+                <li key={step} className={current ? 'wb-step current' : done ? 'wb-step done' : 'wb-step'}>
+                  <span className="wb-step-dot">{done ? <Icon name="check" size={13} /> : step}</span>
+                  <span>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      ) : (
+        <h1>Import from a spreadsheet</h1>
+      )}
       <section className="card stack" aria-label="Choose a file">
         <p>
           Export your list as CSV from Google Sheets, Excel or Airtable (File › Download › CSV). The first row should be the
