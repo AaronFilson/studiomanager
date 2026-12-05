@@ -17,7 +17,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
-import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
@@ -39,7 +38,6 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationContext;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationException;
-import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationProvider;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationToken;
 import org.springframework.security.oauth2.server.authorization.authentication.OAuth2AuthorizationCodeRequestAuthenticationValidator;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -103,8 +101,8 @@ public class BridgeSecurity {
                     .authorizationEndpoint(endpoint ->
                         endpoint
                             .consentPage(McpConsentController.CONSENT_PATH)
-                            .authenticationProviders(providers ->
-                                configureMcpAuthorizationValidation(providers, properties)))
+                            .authorizationCodeRequestAuthenticationValidator(
+                                mcpAuthorizationValidator(properties)))
                     .authorizationServerMetadataEndpoint(meta ->
                         meta.authorizationServerMetadataCustomizer(
                             builder -> customizeServerMetadata(builder, properties)))
@@ -170,17 +168,11 @@ public class BridgeSecurity {
     return http.build();
   }
 
-  private static void configureMcpAuthorizationValidation(
-      List<AuthenticationProvider> providers, BridgeProperties properties) {
-    Consumer<OAuth2AuthorizationCodeRequestAuthenticationContext> validator =
-        OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_REDIRECT_URI_VALIDATOR
-            .andThen(OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_SCOPE_VALIDATOR)
-            .andThen(context -> validateMcpAuthorizationRequest(context, properties));
-    for (AuthenticationProvider provider : providers) {
-      if (provider instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider codeProvider) {
-        codeProvider.setAuthenticationValidator(validator);
-      }
-    }
+  private static Consumer<OAuth2AuthorizationCodeRequestAuthenticationContext>
+      mcpAuthorizationValidator(BridgeProperties properties) {
+    return OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_REDIRECT_URI_VALIDATOR
+        .andThen(OAuth2AuthorizationCodeRequestAuthenticationValidator.DEFAULT_SCOPE_VALIDATOR)
+        .andThen(context -> validateMcpAuthorizationRequest(context, properties));
   }
 
   private static void validateMcpAuthorizationRequest(
