@@ -18,6 +18,7 @@ mock_provider "azurerm" {
 
   mock_resource "azurerm_static_web_app" {
     defaults = {
+      id                = "/subscriptions/88888888-8888-8888-8888-888888888888/resourceGroups/rg-studiomanager-dev/providers/Microsoft.Web/staticSites/stapp-mock"
       default_host_name = "happy-rock-0a1b2c3d4.azurestaticapps.net"
     }
   }
@@ -151,6 +152,47 @@ run "wires_the_environment" {
     condition     = module.document_intelligence.endpoint == "https://di-studiomanager-dev-${substr(sha1("88888888-8888-8888-8888-888888888888-dev"), 0, 6)}.cognitiveservices.azure.com"
     error_message = "The API gets the Document Intelligence endpoint."
   }
+
+  assert {
+    condition     = length(azurerm_static_web_app_custom_domain.web) == 0 && output.web_url == "https://happy-rock-0a1b2c3d4.azurestaticapps.net"
+    error_message = "Without web_custom_domain, web_url uses the default Static Web Apps hostname."
+  }
+}
+
+run "web_custom_domain_wires_domain_origin_and_cors" {
+  command = apply
+
+  variables {
+    web_custom_domain = "studiomanager.glazecalcapp.com"
+  }
+
+  assert {
+    condition = (
+      length(azurerm_static_web_app_custom_domain.web) == 1 &&
+      azurerm_static_web_app_custom_domain.web[0].domain_name == "studiomanager.glazecalcapp.com" &&
+      azurerm_static_web_app_custom_domain.web[0].validation_type == "cname-delegation"
+    )
+    error_message = "Custom domain must bind to the Static Web App using cname-delegation."
+  }
+
+  assert {
+    condition = (
+      output.web_url == "https://studiomanager.glazecalcapp.com" &&
+      module.api.settings["STUDIOMANAGER_WEB_ORIGIN"] == "https://studiomanager.glazecalcapp.com" &&
+      module.api.settings["STUDIOMANAGER_CORS_ALLOWED_ORIGINS"] == "https://studiomanager.glazecalcapp.com,https://happy-rock-0a1b2c3d4.azurestaticapps.net"
+    )
+    error_message = "Custom domain must become web_url and STUDIOMANAGER_WEB_ORIGIN while keeping the default hostname in CORS."
+  }
+}
+
+run "rejects_web_custom_domain_with_scheme" {
+  command = plan
+
+  variables {
+    web_custom_domain = "https://studiomanager.glazecalcapp.com"
+  }
+
+  expect_failures = [var.web_custom_domain]
 }
 
 run "rejects_a_demo_studio_that_is_not_an_id" {

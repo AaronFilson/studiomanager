@@ -150,7 +150,7 @@ jobs:
             echo "bridge_container_app=$(out bridge_container_app_name)"
             echo "api_url=$(out api_url)"
             echo "static_web_app=$(out static_web_app_name)"
-            echo "web_url=https://$(out static_web_app_hostname)"
+            echo "web_url=$(out web_url)"
             echo "web_build_env=$(jq -c '.web_build_env.value' "$RUNNER_TEMP/outputs.json")"
           } >> "$GITHUB_OUTPUT"
           {
@@ -159,7 +159,7 @@ jobs:
             echo "| Output | Value |"
             echo "|---|---|"
             echo "| API | $(out api_url) |"
-            echo "| Web | https://$(out static_web_app_hostname) |"
+            echo "| Web | $(out web_url) |"
             echo "| Postgres | \`$(out postgres_fqdn)\` |"
             echo "| API identity (Postgres role) | \`$(out api_identity_name)\` |"
             echo "| Migrator identity | \`$(out migrator_identity_name)\` |"
