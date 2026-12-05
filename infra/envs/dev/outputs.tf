@@ -38,6 +38,11 @@ output "static_web_app_hostname" {
   value = azurerm_static_web_app.web.default_host_name
 }
 
+output "web_url" {
+  description = "Public URL of the web app (custom domain when configured, otherwise the default Static Web Apps hostname)."
+  value       = local.web_origin
+}
+
 output "api_identity_name" {
   description = "Its Postgres role name. Create it once with pgaadauth_create_principal (docs/runbooks/first-deploy.md)."
   value       = azurerm_user_assigned_identity.api.name

@@ -6,6 +6,7 @@
 environment             = "dev"
 location                = "westus"
 static_web_app_location = "westus2"
+web_custom_domain       = "studiomanager.glazecalcapp.com"
 
 # From `terraform output env_tfvars` in infra/identity
 entra_external_tenant_id        = "694cd29a-7b3a-4b47-90a0-465a3c1e0482"

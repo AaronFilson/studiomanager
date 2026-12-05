@@ -19,6 +19,17 @@ variable "static_web_app_location" {
   default     = "westus2"
 }
 
+variable "web_custom_domain" {
+  description = "Custom hostname for the web Static Web App (for example studiomanager.glazecalcapp.com). Requires a DNS CNAME pointing to static_web_app_hostname before applying. Null: default azurestaticapps.net hostname only."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.web_custom_domain == null || can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", var.web_custom_domain))
+    error_message = "Must be a lowercase hostname (e.g. studiomanager.glazecalcapp.com) with no scheme or path, or null."
+  }
+}
+
 variable "communication_data_location" {
   description = "Where Communication Services keeps email data at rest. A geography, not a region."
   type        = string

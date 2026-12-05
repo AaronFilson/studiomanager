@@ -17,8 +17,10 @@ locals {
     "managed-by" = "terraform"
   }
 
-  web_origin = "https://${azurerm_static_web_app.web.default_host_name}"
-  issuer_uri = "https://${var.entra_external_tenant_id}.ciamlogin.com/${var.entra_external_tenant_id}/v2.0"
+  default_web_origin = "https://${azurerm_static_web_app.web.default_host_name}"
+  web_origin         = var.web_custom_domain != null ? "https://${var.web_custom_domain}" : local.default_web_origin
+  web_cors_origins   = distinct([local.web_origin, local.default_web_origin])
+  issuer_uri         = "https://${var.entra_external_tenant_id}.ciamlogin.com/${var.entra_external_tenant_id}/v2.0"
 }
 
 # --- Identities ---------------------------------------------------------------------------
@@ -72,7 +74,7 @@ module "storage" {
   resource_group_name  = data.azurerm_resource_group.env.name
   location             = var.location
   containers           = ["piece-photos"]
-  cors_allowed_origins = [local.web_origin]
+  cors_allowed_origins = local.web_cors_origins
   tags                 = local.tags
 }
 
@@ -118,6 +120,15 @@ resource "azurerm_static_web_app" "web" {
   tags                = local.tags
 }
 
+# Requires the DNS CNAME (<web_custom_domain> -> default_host_name) to exist before applying.
+resource "azurerm_static_web_app_custom_domain" "web" {
+  count = var.web_custom_domain != null ? 1 : 0
+
+  static_web_app_id = azurerm_static_web_app.web.id
+  domain_name       = var.web_custom_domain
+  validation_type   = "cname-delegation"
+}
+
 # Keys that encrypt secrets the app stores (webhook signing secrets, studios' AI keys). They live
 # in Terraform state, which is in Entra-only storage, and reach the app as Container App secrets.
 # A bare key is key version 1; to rotate, see docs/adr/0023 and the keyring format.
@@ -154,7 +165,7 @@ module "api" {
   db_name                                = module.postgres.database_name
   auth_issuer_uri                        = local.issuer_uri
   auth_audience                          = var.entra_api_client_id
-  cors_allowed_origins                   = [local.web_origin]
+  cors_allowed_origins                   = local.web_cors_origins
   blob_endpoint                          = module.storage.primary_blob_endpoint
   web_origin                             = local.web_origin
   mail_acs_endpoint                      = module.email.endpoint
