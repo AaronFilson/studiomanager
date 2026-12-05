@@ -73,4 +73,13 @@ run "federation_and_scopes" {
     condition     = azurerm_storage_account.tfstate.shared_access_key_enabled == false && length(azurerm_storage_account.tfstate.name) <= 24
     error_message = "State storage is Entra-only and its name fits Azure's limit."
   }
+
+  assert {
+    condition = (
+      toset(azurerm_role_definition.swa_operation_status_reader.permissions[0].actions) == toset(["Microsoft.Web/locations/*/read"]) &&
+      azurerm_role_assignment.deploy_swa_operation_status.scope == "/subscriptions/88888888-8888-8888-8888-888888888888" &&
+      azurerm_role_assignment.deploy_swa_operation_status.principal_type == "ServicePrincipal"
+    )
+    error_message = "The deploy identity must get only SWA async operation-status read at subscription scope."
+  }
 }

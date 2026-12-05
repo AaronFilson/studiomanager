@@ -227,6 +227,32 @@ resource "azurerm_role_definition" "email_sender" {
   assignable_scopes = [for group in azurerm_resource_group.env : group.id]
 }
 
+# Static Web App custom-domain operations return a subscription-scoped async polling URL
+# (/subscriptions/<id>/providers/Microsoft.Web/locations/<loc>/staticSitesOperationStatuses/<id>).
+# Azure does not publish staticSitesOperationStatuses/read in the Microsoft.Web RP manifest, so a
+# custom role must use the read-only wildcard Microsoft.Web/locations/*/read to let the deploy
+# identity poll custom domain creation/deletion without widening Contributor beyond the RG.
+resource "azurerm_role_definition" "swa_operation_status_reader" {
+  name        = "Studio Manager SWA Operation Status Reader"
+  description = "Read subscription-scoped Azure Static Web Apps async operation statuses."
+  scope       = "/subscriptions/${var.subscription_id}"
+
+  permissions {
+    actions = [
+      "Microsoft.Web/locations/*/read",
+    ]
+  }
+
+  assignable_scopes = ["/subscriptions/${var.subscription_id}"]
+}
+
+resource "azurerm_role_assignment" "deploy_swa_operation_status" {
+  scope              = "/subscriptions/${var.subscription_id}"
+  role_definition_id = azurerm_role_definition.swa_operation_status_reader.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.github_deploy.principal_id
+  principal_type     = "ServicePrincipal"
+}
+
 # A second Microsoft Entra admin on each Postgres server, for people (the first is the
 # migrator identity). Members sign in to psql with the group name as the user name.
 resource "azuread_group" "db_admins" {
