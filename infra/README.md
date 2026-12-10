@@ -52,7 +52,7 @@ Then, once per environment, there's one manual database step that Terraform can'
 | Storage | `ststudiomgrdev<hash>` | `piece-photos` container, no shared keys, CORS for the web origin |
 | Key Vault | `kv-studiomgr-dev-<hash>` | RBAC mode, empty for now |
 | Document Intelligence | `di-studiomanager-dev-<hash>` | F0 (free, 500 pages a month), key auth off; the API identity is Cognitive Services User |
-| Static Web App | `stapp-studiomanager-dev` | Free tier; serves `web/dist` |
+| Static Web App | `stapp-studiomanager-dev` | Free tier; serves `web/dist` at `https://studiomanager.glazecalcapp.com` (`web_custom_domain`, free managed TLS via `cname-delegation`) |
 | Monitoring | `log-studiomanager-dev`, `appi-studiomanager-dev` | 0.15 GB/day ingestion cap; 10% of traces sampled |
 
 `<hash>` is the first 6 hex characters of `sha1("<subscription-id>-dev")`, so names are globally unique but stable.
@@ -70,7 +70,7 @@ managed identities. Nothing to rotate, nothing to leak. There are two identities
   GitHub `dev` environment. That environment is restricted to `main` and can require reviewers. It has
   Contributor on the env resource group, plus *Role Based Access Control Administrator* **with a condition**:
   it may only grant Storage Blob Data Contributor, Key Vault Secrets User, Monitoring Metrics Publisher,
-  the email sender role and Cognitive Services User, and only to service principals. So a compromised pipeline cannot make itself Owner.
+  the email sender role and Cognitive Services User, and only to service principals. So a compromised pipeline cannot make itself Owner. It also has a minimal subscription-scoped read-only custom role (`Studio Manager SWA Operation Status Reader`, `Microsoft.Web/locations/*/read`) solely to poll Static Web Apps custom-domain operations.
 - `id-studiomanager-github-plan` trusts `pull_request` and `refs/heads/main`. Any branch can open a PR, so
   this identity is read-only: Reader on the resource group, Storage Blob Data Reader on state. PR plans
   run with `-lock=false -refresh=false`. Refreshing would call list-secrets actions (Static Web Apps does)

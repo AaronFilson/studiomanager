@@ -66,6 +66,10 @@ an hour, most of it waiting for Postgres. For background on the design, see
    terraform output env_tfvars
    ```
 
+   *(On Windows, if Azure CLI's WAM broker rejects a personal Microsoft account on the External ID
+   tenant, disable it once with `az config set core.enable_broker_on_windows=false` and re-run
+   `az login`.)*
+
    This registers `studiomanager-dev-api` (scope `access_as_user`, v2 tokens) and `studiomanager-dev-web`
    (SPA, redirect URI `http://localhost:5173/`), and grants admin consent.
 
@@ -164,11 +168,16 @@ an hour, most of it waiting for Postgres. For background on the design, see
 
 ## Later changes to keep in mind
 
+- **Custom web domain:** create a DNS `CNAME` pointing the subdomain (for example
+  `studiomanager.glazecalcapp.com`) to `static_web_app_hostname`, add `"https://<custom-domain>"` to
+  `web_origins` in `infra/identity/terraform.tfvars` and apply `infra/identity`, then set
+  `web_custom_domain` in `infra/envs/dev/dev.tfvars`. Terraform binds the custom domain with a free
+  managed TLS certificate (`cname-delegation`), updates `STUDIOMANAGER_WEB_ORIGIN` and `web_url`,
+  and keeps both the custom domain and the default `*.azurestaticapps.net` hostname in API and
+  Storage CORS.
 - **Custom API domain:** `web/public/staticwebapp.config.json` sets a Content-Security-Policy
-  whose `connect-src` allows only `https://*.azurecontainerapps.io` and `https://*.ciamlogin.com`. Add any
-  new API host there. M1's direct-to-Blob photo uploads will need the storage endpoint
-  (`https://<account>.blob.core.windows.net`) there too. Also update `STUDIOMANAGER_CORS_ALLOWED_ORIGINS`
-  (Terraform sets it to the Static Web App origin) when the web app gets a custom domain.
+  whose `connect-src` allows `https://*.azurecontainerapps.io`, `https://*.ciamlogin.com`, and
+  `https://*.blob.core.windows.net`. Add any custom API host to `connect-src` there.
 - **A new environment:** add it to bootstrap's `environments`, then repeat steps 2–16 with its name.
 
 ## Troubleshooting
