@@ -1,9 +1,13 @@
 import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
+
+import { BIG_SKUTT_ID, DEMO_STUDIO_ID, demoAuthVitePlugin, installDemoApiRoutes } from './demo-fixtures.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
+const WEB_ROOT = path.join(REPO_ROOT, 'web');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'docs/screenshots');
 const VIEWPORT = { width: 1440, height: 900 };
 
@@ -24,25 +28,29 @@ const LOADING_LABELS = [
 ];
 
 function printUsage() {
-  console.log(`Capture deterministic 1440x900 light-mode README screenshots into docs/screenshots/.
+  console.log(`Capture deterministic 1440x900 light-mode README screenshots (Classic A & Workbench B) into docs/screenshots/.
 
-Usage:
+Usage (offline Demo Clay Co. harness — no credentials or cloud spend needed):
+  node e2e/scripts/capture-screenshots.mjs --demo
+
+Usage (live deployed environment):
   node e2e/scripts/capture-screenshots.mjs \\
     --base-url <https://web-url> \\
     --studio-id <studio-uuid> \\
     --storage-state <path/to/storage-state.json>
 
 Options:
+  --demo                  Start local Vite server with deterministic Demo Clay Co. fixtures
+  --variant <a|b|both>    Which UI variant(s) to capture (default: both)
   --base-url <url>        Web app origin (env: SCREENSHOT_BASE_URL or SMOKE_WEB_URL)
   --studio-id <uuid>      Demo studio UUID (env: SCREENSHOT_STUDIO_ID or SMOKE_STUDIO_ID;
                           if omitted, auto-discovers "Demo Clay Co." from /studios)
   --storage-state <file>  Playwright storageState JSON for an authenticated staff session
                           (env: SCREENSHOT_STORAGE_STATE)
-  --kiln-id <uuid>        Optional kiln UUID for kiln-load.png (env: SCREENSHOT_KILN_ID;
-                          if omitted, picks an active kiln from /today or first kiln on /kilns)
+  --kiln-id <uuid>        Optional kiln UUID for kiln-load-{a,b}.png (env: SCREENSHOT_KILN_ID)
   --out <dir>             Output directory (default: docs/screenshots)
-  --only <names>          Comma-separated subset of screenshot basenames (e.g. today,pieces)
-  --skip-compare          Do not click "Compare readers" on invoice-compare-readers.png
+  --only <names>          Comma-separated subset (e.g. today,pieces,ab-lab)
+  --skip-compare          Do not click "Compare readers" on invoice-compare-readers-{a,b}.png
   --full-page             Capture full scrollable page instead of 1440x900 viewport
   -h, --help              Show this help and exit
 `);
@@ -50,6 +58,8 @@ Options:
 
 function parseArgs(argv) {
   const options = {
+    demo: false,
+    variant: 'both',
     baseUrl: process.env.SCREENSHOT_BASE_URL ?? process.env.SMOKE_WEB_URL ?? '',
     studioId: process.env.SCREENSHOT_STUDIO_ID ?? process.env.SMOKE_STUDIO_ID ?? '',
     storageState: process.env.SCREENSHOT_STORAGE_STATE ?? '',
@@ -65,6 +75,14 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '-h' || arg === '--help') {
       options.help = true;
+    } else if (arg === '--demo') {
+      options.demo = true;
+    } else if (arg === '--variant' && argv[i + 1]) {
+      const val = argv[++i].trim().toLowerCase();
+      if (val !== 'a' && val !== 'b' && val !== 'both') {
+        throw new Error(`Invalid --variant "${val}" (expected a, b, or both)`);
+      }
+      options.variant = val;
     } else if (arg === '--base-url' && argv[i + 1]) {
       options.baseUrl = argv[++i];
     } else if (arg === '--studio-id' && argv[i + 1]) {
@@ -79,7 +97,7 @@ function parseArgs(argv) {
       options.only = new Set(
         argv[++i]
           .split(',')
-          .map((item) => item.trim().replace(/\.png$/i, ''))
+          .map((item) => item.trim().replace(/(-[ab])?\.png$/i, ''))
           .filter(Boolean),
       );
     } else if (arg === '--skip-compare') {
@@ -97,6 +115,33 @@ function parseArgs(argv) {
 function normalizeBaseUrl(raw) {
   const parsed = new URL(raw);
   return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+}
+
+async function startDemoViteServer() {
+  const webRequire = createRequire(path.join(WEB_ROOT, 'package.json'));
+  const viteEntry = pathToFileURL(webRequire.resolve('vite')).href;
+  const { createServer } = await import(viteEntry);
+  const server = await createServer({
+    root: WEB_ROOT,
+    configFile: path.join(WEB_ROOT, 'vite.config.ts'),
+    logLevel: 'error',
+    plugins: [demoAuthVitePlugin()],
+    server: {
+      host: '127.0.0.1',
+      port: 0,
+      strictPort: false,
+    },
+  });
+  await server.listen();
+  const address = server.httpServer?.address();
+  if (!address || typeof address === 'string') {
+    await server.close();
+    throw new Error('Could not determine ephemeral Vite server port.');
+  }
+  return {
+    server,
+    baseUrl: `http://127.0.0.1:${String(address.port)}`,
+  };
 }
 
 async function assertSignedIn(page, targetUrl) {
@@ -126,7 +171,6 @@ async function waitForSettled(page) {
 
   await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => undefined);
 
-  // Wait for fonts, visible images, and two animation frames so layouts are deterministic.
   await page
     .evaluate(async () => {
       const doc = globalThis.document;
@@ -153,8 +197,14 @@ async function waitForSettled(page) {
     .catch(() => undefined);
 }
 
-async function openRoute(page, baseUrl, routePath) {
-  const targetUrl = `${baseUrl}${routePath}`;
+function withVariantParam(routePath, variant) {
+  const sep = routePath.includes('?') ? '&' : '?';
+  return `${routePath}${sep}ui=${variant}`;
+}
+
+async function openRoute(page, baseUrl, routePath, variant) {
+  const pathWithUi = variant ? withVariantParam(routePath, variant) : routePath;
+  const targetUrl = `${baseUrl}${pathWithUi}`;
   await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await waitForSettled(page);
   await assertSignedIn(page, targetUrl);
@@ -187,8 +237,7 @@ async function resolveKilnId(page, baseUrl, studioId, explicitKilnId) {
   if (explicitKilnId) {
     return explicitKilnId;
   }
-  // Prefer a kiln that is currently loading or firing on /today so kiln-load.png shows a loaded firing.
-  await openRoute(page, baseUrl, `/studios/${studioId}/today`);
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'a');
   const activeItem = page
     .locator('section[aria-label="Kilns"] li')
     .filter({ hasText: /\b(loading|firing)\b/i })
@@ -202,19 +251,57 @@ async function resolveKilnId(page, baseUrl, studioId, explicitKilnId) {
     }
   }
 
-  // Fallback to the first kiln listed on /studios/{id}/kilns.
-  await openRoute(page, baseUrl, `/studios/${studioId}/kilns`);
-  const firstKiln = page.locator('ul.studio-list a[href*="/kilns/"]').first();
+  await openRoute(page, baseUrl, `/studios/${studioId}/kilns`, 'a');
+  const firstKiln = page.locator('a[href*="/kilns/"]').first();
   const href = (await firstKiln.isVisible().catch(() => false)) ? await firstKiln.getAttribute('href') : null;
   const match = /\/kilns\/([^/?#]+)/.exec(href ?? '');
   if (!match?.[1]) {
-    throw new Error('Could not discover a kiln ID for kiln-load.png. Pass --kiln-id <uuid> explicitly.');
+    throw new Error('Could not discover a kiln ID for kiln-load. Pass --kiln-id <uuid> explicitly.');
   }
   console.log(`Selected kiln from /kilns: ${match[1]}`);
   return match[1];
 }
 
-async function prepareInvoiceCompare(page, skipCompare) {
+async function preparePiecesWorkbench(page) {
+  // Select the first two Ready pieces on the shelf so Workbench B showcases the batch move & slip-printing bar.
+  const checkboxes = page.locator('.wb-piece-row input[type="checkbox"]');
+  const count = await checkboxes.count();
+  if (count >= 2) {
+    await checkboxes.nth(0).check();
+    await checkboxes.nth(1).check();
+  }
+}
+
+async function prepareKilnLoad(page, variant) {
+  const fillButton = page.getByRole('button', { name: 'Fill from the queue' });
+  if (await fillButton.isVisible().catch(() => false)) {
+    if (await fillButton.isEnabled().catch(() => false)) {
+      await fillButton.click();
+    }
+    if (variant === 'b') {
+      const coneChip = page.getByRole('button', { name: 'Cone 04' });
+      if (await coneChip.isVisible().catch(() => false)) {
+        await coneChip.click();
+      }
+    } else {
+      const coneInput = page.getByLabel('Cone');
+      if (await coneInput.isVisible().catch(() => false)) {
+        await coneInput.fill('04');
+      }
+    }
+    await page.evaluate(() => globalThis.window.scrollTo(0, 0));
+  }
+}
+
+async function prepareInvoiceCompare(page, variant, skipCompare) {
+  if (variant === 'b') {
+    const ordersTab = page.getByRole('tab', { name: /Orders & invoices/i });
+    if (await ordersTab.isVisible().catch(() => false)) {
+      await ordersTab.click();
+      await waitForSettled(page);
+    }
+  }
+
   const invoicesSection = page.locator('section', { has: page.getByRole('heading', { level: 2, name: 'Invoices' }) });
   if (!(await invoicesSection.isVisible().catch(() => false))) {
     console.warn('  warning: Invoices section not visible on /supplies (requires invoices.manage permission).');
@@ -230,9 +317,11 @@ async function prepareInvoiceCompare(page, skipCompare) {
   await openButton.click();
   await waitForSettled(page);
 
-  const compareSection = page.locator('section', {
-    has: page.getByRole('heading', { level: 3, name: 'Compare readers' }),
-  });
+  const compareSection = page
+    .locator('section', {
+      has: page.getByRole('heading', { level: 3, name: 'Compare readers' }),
+    })
+    .last();
   if (!(await compareSection.isVisible().catch(() => false))) {
     console.warn('  warning: "Compare readers" section not visible (requires owner studio.ai_key.manage permission).');
     return;
@@ -248,13 +337,84 @@ async function prepareInvoiceCompare(page, skipCompare) {
     }
   }
 
-  await compareSection.scrollIntoViewIfNeeded();
+  await compareSection.evaluate((el) => el.scrollIntoView({ block: 'start' }));
 }
 
 async function captureScreen(page, outDir, fileName, fullPage) {
+  // Blur active focus rings so screenshots don't retain button click outlines.
+  await page.evaluate(() => {
+    if (globalThis.document?.activeElement instanceof globalThis.HTMLElement) {
+      globalThis.document.activeElement.blur();
+    }
+  });
   const outPath = path.join(outDir, fileName);
   await page.screenshot({ path: outPath, fullPage, animations: 'disabled' });
   console.log(`Saved ${path.relative(REPO_ROOT, outPath)}`);
+}
+
+async function captureVariantSet(page, { baseUrl, studioId, kilnId, variant, outDir, fullPage, skipCompare, shouldCapture }) {
+  const suffix = `-${variant}.png`;
+
+  if (shouldCapture('today')) {
+    await openRoute(page, baseUrl, `/studios/${studioId}/today`, variant);
+    await page.getByRole('heading', { level: 1, name: /^Today,/ }).waitFor({ state: 'visible', timeout: 30_000 });
+    await captureScreen(page, outDir, `today${suffix}`, fullPage);
+  }
+
+  if (shouldCapture('pieces')) {
+    await openRoute(page, baseUrl, `/studios/${studioId}/pieces`, variant);
+    await page.getByRole('heading', { level: 1, name: /^(Pieces|My pieces)$/ }).waitFor({ state: 'visible', timeout: 30_000 });
+    if (variant === 'b') {
+      await preparePiecesWorkbench(page);
+    }
+    await captureScreen(page, outDir, `pieces${suffix}`, fullPage);
+  }
+
+  if (shouldCapture('kiln-load')) {
+    await openRoute(page, baseUrl, `/studios/${studioId}/kilns/${kilnId}`, variant);
+    await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible', timeout: 30_000 });
+    await prepareKilnLoad(page, variant);
+    await captureScreen(page, outDir, `kiln-load${suffix}`, fullPage);
+  }
+
+  if (shouldCapture('invoice-compare-readers')) {
+    await openRoute(page, baseUrl, `/studios/${studioId}/supplies`, variant);
+    await page.getByRole('heading', { level: 1, name: 'Clay and supplies' }).waitFor({ state: 'visible', timeout: 30_000 });
+    await prepareInvoiceCompare(page, variant, skipCompare);
+    await captureScreen(page, outDir, `invoice-compare-readers${suffix}`, fullPage);
+  }
+
+  if (shouldCapture('admin-limits')) {
+    await openRoute(page, baseUrl, '/admin', variant);
+    await page.getByRole('heading', { level: 1, name: 'Admin' }).waitFor({ state: 'visible', timeout: 30_000 });
+    await captureScreen(page, outDir, `admin-limits${suffix}`, fullPage);
+  }
+
+  if (shouldCapture('assistant-suggestions')) {
+    await openRoute(page, baseUrl, `/studios/${studioId}/suggestions`, variant);
+    await page.getByRole('heading', { level: 1, name: 'Assistant suggestions' }).waitFor({ state: 'visible', timeout: 30_000 });
+    await captureScreen(page, outDir, `assistant-suggestions${suffix}`, fullPage);
+  }
+}
+
+async function captureAbLabHero(page, { baseUrl, studioId, outDir, fullPage }) {
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'b');
+  await page.evaluate(() => {
+    globalThis.localStorage.setItem(
+      'sm.ui.ab_stats',
+      JSON.stringify({
+        a: { views: 6, actions: 2, lastAction: 'Dropped off piece' },
+        b: { views: 13, actions: 7, lastAction: 'Advanced piece stage' },
+        switches: 3,
+      }),
+    );
+  });
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'b');
+  await page.getByRole('heading', { level: 1, name: /^Today,/ }).waitFor({ state: 'visible', timeout: 30_000 });
+  const labButton = page.getByRole('button', { name: /A\/B Lab/i });
+  await labButton.click();
+  await page.getByRole('region', { name: 'A/B testing lab' }).waitFor({ state: 'visible', timeout: 10_000 });
+  await captureScreen(page, outDir, 'ab-lab.png', fullPage);
 }
 
 async function main() {
@@ -263,19 +423,32 @@ async function main() {
     printUsage();
     return;
   }
-  if (!options.baseUrl) {
-    printUsage();
-    throw new Error('Missing --base-url (or SCREENSHOT_BASE_URL / SMOKE_WEB_URL).');
-  }
-  if (!options.storageState) {
-    printUsage();
-    throw new Error('Missing --storage-state (or SCREENSHOT_STORAGE_STATE) pointing to a signed-in Playwright session.');
+
+  if (!options.demo) {
+    if (!options.baseUrl) {
+      printUsage();
+      throw new Error('Missing --base-url (or pass --demo for offline Demo Clay Co. screenshot generation).');
+    }
+    if (!options.storageState) {
+      printUsage();
+      throw new Error('Missing --storage-state pointing to a signed-in Playwright session (or pass --demo).');
+    }
   }
 
-  const baseUrl = normalizeBaseUrl(options.baseUrl);
-  const storageStatePath = path.resolve(options.storageState);
-  await fs.access(storageStatePath);
   await fs.mkdir(options.outDir, { recursive: true });
+
+  let demoServer = null;
+  let baseUrl = options.baseUrl ? normalizeBaseUrl(options.baseUrl) : '';
+  let storageStatePath;
+
+  if (options.demo) {
+    demoServer = await startDemoViteServer();
+    baseUrl = demoServer.baseUrl;
+    console.log(`Started Demo Clay Co. Vite harness at ${baseUrl}`);
+  } else {
+    storageStatePath = path.resolve(options.storageState);
+    await fs.access(storageStatePath);
+  }
 
   const { chromium } = await import('@playwright/test');
   const browser = await chromium.launch({ headless: true });
@@ -286,54 +459,52 @@ async function main() {
       deviceScaleFactor: 1,
       colorScheme: 'light',
       reducedMotion: 'reduce',
-      storageState: storageStatePath,
+      ...(storageStatePath ? { storageState: storageStatePath } : {}),
     });
+
+    if (options.demo) {
+      await installDemoApiRoutes(context);
+    }
+
     const page = await context.newPage();
+    const studioId = options.demo
+      ? options.studioId || DEMO_STUDIO_ID
+      : await resolveStudioId(page, baseUrl, options.studioId);
+    const kilnId = options.demo
+      ? options.kilnId || BIG_SKUTT_ID
+      : await resolveKilnId(page, baseUrl, studioId, options.kilnId);
 
-    const studioId = await resolveStudioId(page, baseUrl, options.studioId);
     const shouldCapture = (key) => !options.only || options.only.has(key);
+    const variants = options.variant === 'both' ? ['a', 'b'] : [options.variant];
 
-    if (shouldCapture('today')) {
-      await openRoute(page, baseUrl, `/studios/${studioId}/today`);
-      await page.getByRole('heading', { level: 1, name: /^Today,/ }).waitFor({ state: 'visible', timeout: 30_000 });
-      await captureScreen(page, options.outDir, 'today.png', options.fullPage);
+    for (const variant of variants) {
+      await captureVariantSet(page, {
+        baseUrl,
+        studioId,
+        kilnId,
+        variant,
+        outDir: options.outDir,
+        fullPage: options.fullPage,
+        skipCompare: options.skipCompare,
+        shouldCapture,
+      });
     }
 
-    if (shouldCapture('pieces')) {
-      await openRoute(page, baseUrl, `/studios/${studioId}/pieces`);
-      await page.getByRole('heading', { level: 1, name: /^(Pieces|My pieces)$/ }).waitFor({ state: 'visible', timeout: 30_000 });
-      await captureScreen(page, options.outDir, 'pieces.png', options.fullPage);
-    }
-
-    if (shouldCapture('kiln-load')) {
-      const kilnId = await resolveKilnId(page, baseUrl, studioId, options.kilnId);
-      await openRoute(page, baseUrl, `/studios/${studioId}/kilns/${kilnId}`);
-      await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible', timeout: 30_000 });
-      await captureScreen(page, options.outDir, 'kiln-load.png', options.fullPage);
-    }
-
-    if (shouldCapture('invoice-compare-readers')) {
-      await openRoute(page, baseUrl, `/studios/${studioId}/supplies`);
-      await page.getByRole('heading', { level: 1, name: 'Clay and supplies' }).waitFor({ state: 'visible', timeout: 30_000 });
-      await prepareInvoiceCompare(page, options.skipCompare);
-      await captureScreen(page, options.outDir, 'invoice-compare-readers.png', options.fullPage);
-    }
-
-    if (shouldCapture('admin-limits')) {
-      await openRoute(page, baseUrl, '/admin');
-      await page.getByRole('heading', { level: 1, name: 'Admin' }).waitFor({ state: 'visible', timeout: 30_000 });
-      await captureScreen(page, options.outDir, 'admin-limits.png', options.fullPage);
-    }
-
-    if (shouldCapture('assistant-suggestions')) {
-      await openRoute(page, baseUrl, `/studios/${studioId}/suggestions`);
-      await page.getByRole('heading', { level: 1, name: 'Assistant suggestions' }).waitFor({ state: 'visible', timeout: 30_000 });
-      await captureScreen(page, options.outDir, 'assistant-suggestions.png', options.fullPage);
+    if (shouldCapture('ab-lab') && (options.variant === 'both' || options.variant === 'b')) {
+      await captureAbLabHero(page, {
+        baseUrl,
+        studioId,
+        outDir: options.outDir,
+        fullPage: options.fullPage,
+      });
     }
 
     await context.close();
   } finally {
     await browser.close();
+    if (demoServer) {
+      await demoServer.server.close();
+    }
   }
 }
 
