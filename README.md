@@ -11,10 +11,10 @@ help a studio manager, or to stand in for one: an AI assistant can read the stud
 propose changes over MCP, and staff approve them. The backend is a Spring Boot modular monolith
 on Java 25 and PostgreSQL. The clients are a React web app and an Expo mobile app.
 
-**Status:** a dev environment runs on Azure (West US), deployed by CI on every merge to `main`.
-No studio uses it yet. The [first-deploy runbook](docs/runbooks/first-deploy.md) takes an empty
-Azure subscription to a running environment. Recent plans cover
-[glaze chemistry & Glazecalc](docs/planning/14-glaze-book-plan.md),
+**Live:** [studiomanager.glazecalcapp.com](https://studiomanager.glazecalcapp.com) — a dev environment
+runs on Azure (West US), deployed by CI on every merge to `main`. No studio uses it yet. The
+[first-deploy runbook](docs/runbooks/first-deploy.md) takes an empty Azure subscription to a running
+environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-glaze-book-plan.md),
 [MCP OAuth 2.1](docs/planning/17-mcp-and-api-tokens-plan.md),
 [reading real invoices](docs/planning/24-invoice-reading-upgrade-plan.md), and
 [mobile parity](docs/planning/25-mobile-parity-plan.md).
@@ -64,7 +64,7 @@ flowchart LR
     bridge["Auth & MCP OAuth bridge<br/>(auth/, optional)"]
   end
 
-  subgraph API["API: Spring Boot 4.1, Java 25, Spring Modulith (Azure Container Apps)"]
+  subgraph API["API: Spring Boot 4.2, Java 25, Spring Modulith (Azure Container Apps)"]
     direction TB
     rest["REST, generated from OpenAPI"]
     mcp["MCP endpoint<br/>API tokens & OAuth 2.1"]
@@ -187,7 +187,7 @@ flowchart LR
 
 | Path | What |
 |---|---|
-| [`api/`](api) | Spring Boot 4.1 on Java 25: Spring Modulith, PostgreSQL 18, Flyway, Hibernate |
+| [`api/`](api) | Spring Boot 4.2 on Java 25: Spring Modulith, PostgreSQL 18, Flyway, Hibernate |
 | [`auth/`](auth) | GitHub OIDC sign-in bridge and MCP OAuth 2.1 authorization server |
 | [`packages/api-client/`](packages/api-client) | Generated TypeScript client, permission helpers, and TanStack Query options |
 | [`packages/glaze-chemistry/`](packages/glaze-chemistry) | Shared offline UMF, cone-band limits, and slurry SG calculator |
