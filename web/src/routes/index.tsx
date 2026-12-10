@@ -2,11 +2,16 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 
 import { useAuth } from '../auth/auth';
 import { Icon } from '../components/Icons';
+import { DEMO_STUDIO_ID, parseDemoQueryParam, readStoredDemoFlag, useDemoMode } from '../demo/demoMode';
 import { useUiVariant } from '../uiVariant';
 
 export const Route = createFileRoute('/')({
-  beforeLoad: ({ context }) => {
+  beforeLoad: ({ context, location }) => {
     if (context.auth.isAuthenticated) {
+      const inDemo = parseDemoQueryParam(location.searchStr) === true || readStoredDemoFlag();
+      if (inDemo) {
+        throw redirect({ to: '/studios/$studioId/today', params: { studioId: DEMO_STUDIO_ID } });
+      }
       throw redirect({ to: '/studios' });
     }
   },
@@ -15,6 +20,7 @@ export const Route = createFileRoute('/')({
 
 function Landing() {
   const auth = useAuth();
+  const demo = useDemoMode();
   const { isWorkbench } = useUiVariant();
 
   if (!isWorkbench) {
@@ -25,11 +31,15 @@ function Landing() {
           Track every piece from greenware to pickup, charge firing fees that cover your real costs, and tell members
           the moment their work comes out of the kiln. Free for studios.
         </p>
-        <div>
-          <button type="button" className="primary" onClick={() => void auth.signIn('/studios')}>
+        <div className="row">
+          <button type="button" className="primary" onClick={() => void demo.enterDemo()}>
+            Explore Demo Clay Co.
+          </button>
+          <button type="button" onClick={() => void auth.signIn('/studios')}>
             Sign in
           </button>
         </div>
+        <p className="badge">No account needed to try the interactive Demo Clay Co. sandbox.</p>
       </section>
     );
   }
@@ -47,11 +57,19 @@ function Landing() {
           clean books without spreadsheet busywork.
         </p>
         <div className="row">
-          <button type="button" className="primary wb-btn-icon" onClick={() => void auth.signIn('/studios')}>
-            Sign in
+          <button type="button" className="primary wb-btn-icon" onClick={() => void demo.enterDemo()}>
+            <Icon name="sparkles" size={16} />
+            Explore Demo Clay Co.
             <Icon name="arrowRight" size={16} />
           </button>
+          <button type="button" className="wb-btn-icon" onClick={() => void auth.signIn('/studios')}>
+            Sign in
+          </button>
         </div>
+        <p className="badge">
+          Instant interactive sandbox — test Classic A vs. Workbench B, batch shelf moves, reader comparison, and MCP
+          proposals with no sign-up.
+        </p>
       </div>
 
       <div className="wb-grid-3">

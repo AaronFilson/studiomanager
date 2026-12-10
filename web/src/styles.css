@@ -74,6 +74,18 @@ main.container {
   left: -999px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .skip-link:focus {
   left: 1rem;
   top: 1rem;
@@ -1725,7 +1737,67 @@ kbd {
   padding-top: 0.35rem;
 }
 
+/* Interactive Demo Clay Co. sandbox banner (ADR 27) */
+.demo-banner {
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  color: var(--fg);
+  font-size: 0.875rem;
+}
+
+.demo-banner-inner {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 0.45rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.demo-banner-copy {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.demo-banner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.demo-banner-status {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.demo-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.demo-banner-btn {
+  min-height: 32px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.82rem;
+}
+
 @media print {
+  body:has(.wb-print-slips) .demo-banner,
+  body:has(.wb-print-slips) .site-header,
   body:has(.wb-print-slips) .topbar,
   body:has(.wb-print-slips) .wb-sidebar,
   body:has(.wb-print-slips) .wb-shell > .wb-main,
