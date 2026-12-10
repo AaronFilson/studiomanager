@@ -6,6 +6,7 @@ import { useAuth } from '../auth/auth';
 import { CommandPalette, triggerCommandPalette } from '../components/CommandPalette';
 import { useHelpCenter } from '../components/HelpCenter';
 import { Icon } from '../components/Icons';
+import { DemoBanner } from '../demo/DemoBanner';
 import type { RouterContext } from '../router';
 import { UiVariantBar, useUiVariant } from '../uiVariant';
 
@@ -25,6 +26,7 @@ function RootLayout() {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      <DemoBanner />
       <header className="site-header">
         <div className={isWorkbench ? 'wb-container header-row' : 'container header-row'}>
           <Link to="/" className="brand" title="Go to your studio home">

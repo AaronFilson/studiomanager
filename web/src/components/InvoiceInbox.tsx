@@ -886,7 +886,11 @@ function DraftForm({
               <th scope="col">Unit price</th>
               <th scope="col">Total</th>
               <th scope="col">Receive into</th>
-              {!confirmed && <th scope="col" />}
+              {!confirmed && (
+                <th scope="col">
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>

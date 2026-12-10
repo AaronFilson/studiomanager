@@ -45,6 +45,7 @@ afterEach(async () => {
   await cleanupQueryClients();
   resetWakeState();
   localStorage.clear();
+  sessionStorage.clear();
   delete document.documentElement.dataset.ui;
   window.history.replaceState(null, '', '/');
   server.resetHandlers();

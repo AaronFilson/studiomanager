@@ -83,7 +83,9 @@ export function CompareReaders({ studioId, invoiceId }: { studioId: string; invo
             <caption>What each reader read</caption>
             <thead>
               <tr>
-                <th scope="col" />
+                <th scope="col">
+                  <span className="sr-only">Field</span>
+                </th>
                 {results.map((result) => (
                   <th key={result.reader} scope="col">
                     {readerLabels[result.reader]} <span className="badge">{outcomeLabels[result.outcome]}</span>

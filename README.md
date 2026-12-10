@@ -11,10 +11,11 @@ help a studio manager, or to stand in for one: an AI assistant can read the stud
 propose changes over MCP, and staff approve them. The backend is a Spring Boot modular monolith
 on Java 25 and PostgreSQL. The clients are a React web app and an Expo mobile app.
 
-**Live:** [studiomanager.glazecalcapp.com](https://studiomanager.glazecalcapp.com) — a dev environment
-runs on Azure (West US), deployed by CI on every merge to `main`. No studio uses it yet. The
-[first-deploy runbook](docs/runbooks/first-deploy.md) takes an empty Azure subscription to a running
-environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-glaze-book-plan.md),
+**Live:** [studiomanager.glazecalcapp.com](https://studiomanager.glazecalcapp.com)
+([try Demo Clay Co. with no sign-up](https://studiomanager.glazecalcapp.com/?demo=1&ui=b)) — a dev
+environment runs on Azure (West US), deployed by CI on every merge to `main`. No studio uses it yet.
+The [first-deploy runbook](docs/runbooks/first-deploy.md) takes an empty Azure subscription to a
+running environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-glaze-book-plan.md),
 [MCP OAuth 2.1](docs/planning/17-mcp-and-api-tokens-plan.md),
 [reading real invoices](docs/planning/24-invoice-reading-upgrade-plan.md), and
 [mobile parity](docs/planning/25-mobile-parity-plan.md).
@@ -47,7 +48,9 @@ environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-g
   event stream.
 - **Platform admin.** Which studios may use the platform-paid invoice readers, with monthly page
   caps, and per-studio API call limits with temporary boosts.
-- **Demo studio.** "Demo Clay Co.", seeded with members, kilns, pieces and more, to try the app on.
+- **Demo studio.** "Demo Clay Co.", seeded with members, kilns, pieces and more—playable in one
+  click in an isolated browser sandbox with no account required
+  ([ADR 27](docs/adr/0027-interactive-browser-demo-sandbox.md)).
 - **Dual UI & A/B Lab.** Switch live between **Classic A** (`?ui=a`, calm single-column forms) and
   **Workbench B** (`?ui=b`, high-density floor sidebar, batch shelf moves, printable firing slips,
   slide-over drawers, and `Ctrl+K` / `G`-chord shortcuts), with a zero-tracker `localStorage`

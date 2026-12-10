@@ -13,6 +13,11 @@ export default defineConfig({
     tanstackRouter({ target: 'react', autoCodeSplitting: !process.env.VITEST }),
     react(),
   ],
+  resolve: {
+    // @studiomanager/api-client and web both import @tanstack/react-query; deduping ensures one
+    // shared QueryClientContext and React instance in production Rolldown chunks.
+    dedupe: ['react', 'react-dom', '@tanstack/react-query'],
+  },
   server: {
     port: 5173,
     strictPort: true,

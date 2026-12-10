@@ -3,15 +3,18 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 
-import { BIG_SKUTT_ID, DEMO_STUDIO_ID, demoAuthVitePlugin, installDemoApiRoutes } from './demo-fixtures.mjs';
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const WEB_ROOT = path.join(REPO_ROOT, 'web');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'docs/screenshots');
 const VIEWPORT = { width: 1440, height: 900 };
 
+// Shared IDs matching web/src/demo/demoMode.ts (single source of truth in web/src/demo/).
+const DEMO_STUDIO_ID = '5d1c0000-0000-4000-8000-000000000001';
+const BIG_SKUTT_ID = '5d1c0000-0000-4000-8000-000000000101';
+
 const LOADING_LABELS = [
+  'Opening Demo Clay Co.…',
   'Starting the studio server.',
   'Taking you to sign in…',
   'Loading studio…',
@@ -30,7 +33,7 @@ const LOADING_LABELS = [
 function printUsage() {
   console.log(`Capture deterministic 1440x900 light-mode README screenshots (Classic A & Workbench B) into docs/screenshots/.
 
-Usage (offline Demo Clay Co. harness — no credentials or cloud spend needed):
+Usage (offline Demo Clay Co. sandbox — no credentials or cloud spend needed):
   node e2e/scripts/capture-screenshots.mjs --demo
 
 Usage (live deployed environment):
@@ -40,7 +43,7 @@ Usage (live deployed environment):
     --storage-state <path/to/storage-state.json>
 
 Options:
-  --demo                  Start local Vite server with deterministic Demo Clay Co. fixtures
+  --demo                  Start local Vite server and drive the built-in ?demo=1 sandbox
   --variant <a|b|both>    Which UI variant(s) to capture (default: both)
   --base-url <url>        Web app origin (env: SCREENSHOT_BASE_URL or SMOKE_WEB_URL)
   --studio-id <uuid>      Demo studio UUID (env: SCREENSHOT_STUDIO_ID or SMOKE_STUDIO_ID;
@@ -125,7 +128,6 @@ async function startDemoViteServer() {
     root: WEB_ROOT,
     configFile: path.join(WEB_ROOT, 'vite.config.ts'),
     logLevel: 'error',
-    plugins: [demoAuthVitePlugin()],
     server: {
       host: '127.0.0.1',
       port: 0,
@@ -197,14 +199,22 @@ async function waitForSettled(page) {
     .catch(() => undefined);
 }
 
-function withVariantParam(routePath, variant) {
+function buildQuery(routePath, { variant, demo }) {
+  const extra = [];
+  if (demo) {
+    extra.push('demo=1', 'demo_banner=0');
+  }
+  if (variant) {
+    extra.push(`ui=${variant}`);
+  }
+  if (extra.length === 0) return routePath;
   const sep = routePath.includes('?') ? '&' : '?';
-  return `${routePath}${sep}ui=${variant}`;
+  return `${routePath}${sep}${extra.join('&')}`;
 }
 
-async function openRoute(page, baseUrl, routePath, variant) {
-  const pathWithUi = variant ? withVariantParam(routePath, variant) : routePath;
-  const targetUrl = `${baseUrl}${pathWithUi}`;
+async function openRoute(page, baseUrl, routePath, { variant, demo = false } = {}) {
+  const pathWithQuery = buildQuery(routePath, { variant, demo });
+  const targetUrl = `${baseUrl}${pathWithQuery}`;
   await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
   await waitForSettled(page);
   await assertSignedIn(page, targetUrl);
@@ -237,7 +247,7 @@ async function resolveKilnId(page, baseUrl, studioId, explicitKilnId) {
   if (explicitKilnId) {
     return explicitKilnId;
   }
-  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'a');
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, { variant: 'a' });
   const activeItem = page
     .locator('section[aria-label="Kilns"] li')
     .filter({ hasText: /\b(loading|firing)\b/i })
@@ -251,7 +261,7 @@ async function resolveKilnId(page, baseUrl, studioId, explicitKilnId) {
     }
   }
 
-  await openRoute(page, baseUrl, `/studios/${studioId}/kilns`, 'a');
+  await openRoute(page, baseUrl, `/studios/${studioId}/kilns`, { variant: 'a' });
   const firstKiln = page.locator('a[href*="/kilns/"]').first();
   const href = (await firstKiln.isVisible().catch(() => false)) ? await firstKiln.getAttribute('href') : null;
   const match = /\/kilns\/([^/?#]+)/.exec(href ?? '');
@@ -263,7 +273,6 @@ async function resolveKilnId(page, baseUrl, studioId, explicitKilnId) {
 }
 
 async function preparePiecesWorkbench(page) {
-  // Select the first two Ready pieces on the shelf so Workbench B showcases the batch move & slip-printing bar.
   const checkboxes = page.locator('.wb-piece-row input[type="checkbox"]');
   const count = await checkboxes.count();
   if (count >= 2) {
@@ -341,7 +350,6 @@ async function prepareInvoiceCompare(page, variant, skipCompare) {
 }
 
 async function captureScreen(page, outDir, fileName, fullPage) {
-  // Blur active focus rings so screenshots don't retain button click outlines.
   await page.evaluate(() => {
     if (globalThis.document?.activeElement instanceof globalThis.HTMLElement) {
       globalThis.document.activeElement.blur();
@@ -352,17 +360,21 @@ async function captureScreen(page, outDir, fileName, fullPage) {
   console.log(`Saved ${path.relative(REPO_ROOT, outPath)}`);
 }
 
-async function captureVariantSet(page, { baseUrl, studioId, kilnId, variant, outDir, fullPage, skipCompare, shouldCapture }) {
+async function captureVariantSet(
+  page,
+  { baseUrl, studioId, kilnId, variant, demo, outDir, fullPage, skipCompare, shouldCapture },
+) {
   const suffix = `-${variant}.png`;
+  const navOpts = { variant, demo };
 
   if (shouldCapture('today')) {
-    await openRoute(page, baseUrl, `/studios/${studioId}/today`, variant);
+    await openRoute(page, baseUrl, `/studios/${studioId}/today`, navOpts);
     await page.getByRole('heading', { level: 1, name: /^Today,/ }).waitFor({ state: 'visible', timeout: 30_000 });
     await captureScreen(page, outDir, `today${suffix}`, fullPage);
   }
 
   if (shouldCapture('pieces')) {
-    await openRoute(page, baseUrl, `/studios/${studioId}/pieces`, variant);
+    await openRoute(page, baseUrl, `/studios/${studioId}/pieces`, navOpts);
     await page.getByRole('heading', { level: 1, name: /^(Pieces|My pieces)$/ }).waitFor({ state: 'visible', timeout: 30_000 });
     if (variant === 'b') {
       await preparePiecesWorkbench(page);
@@ -371,34 +383,34 @@ async function captureVariantSet(page, { baseUrl, studioId, kilnId, variant, out
   }
 
   if (shouldCapture('kiln-load')) {
-    await openRoute(page, baseUrl, `/studios/${studioId}/kilns/${kilnId}`, variant);
+    await openRoute(page, baseUrl, `/studios/${studioId}/kilns/${kilnId}`, navOpts);
     await page.getByRole('heading', { level: 1 }).waitFor({ state: 'visible', timeout: 30_000 });
     await prepareKilnLoad(page, variant);
     await captureScreen(page, outDir, `kiln-load${suffix}`, fullPage);
   }
 
   if (shouldCapture('invoice-compare-readers')) {
-    await openRoute(page, baseUrl, `/studios/${studioId}/supplies`, variant);
+    await openRoute(page, baseUrl, `/studios/${studioId}/supplies`, navOpts);
     await page.getByRole('heading', { level: 1, name: 'Clay and supplies' }).waitFor({ state: 'visible', timeout: 30_000 });
     await prepareInvoiceCompare(page, variant, skipCompare);
     await captureScreen(page, outDir, `invoice-compare-readers${suffix}`, fullPage);
   }
 
   if (shouldCapture('admin-limits')) {
-    await openRoute(page, baseUrl, '/admin', variant);
+    await openRoute(page, baseUrl, '/admin', navOpts);
     await page.getByRole('heading', { level: 1, name: 'Admin' }).waitFor({ state: 'visible', timeout: 30_000 });
     await captureScreen(page, outDir, `admin-limits${suffix}`, fullPage);
   }
 
   if (shouldCapture('assistant-suggestions')) {
-    await openRoute(page, baseUrl, `/studios/${studioId}/suggestions`, variant);
+    await openRoute(page, baseUrl, `/studios/${studioId}/suggestions`, navOpts);
     await page.getByRole('heading', { level: 1, name: 'Assistant suggestions' }).waitFor({ state: 'visible', timeout: 30_000 });
     await captureScreen(page, outDir, `assistant-suggestions${suffix}`, fullPage);
   }
 }
 
-async function captureAbLabHero(page, { baseUrl, studioId, outDir, fullPage }) {
-  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'b');
+async function captureAbLabHero(page, { baseUrl, studioId, demo, outDir, fullPage }) {
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, { variant: 'b', demo });
   await page.evaluate(() => {
     globalThis.localStorage.setItem(
       'sm.ui.ab_stats',
@@ -409,7 +421,7 @@ async function captureAbLabHero(page, { baseUrl, studioId, outDir, fullPage }) {
       }),
     );
   });
-  await openRoute(page, baseUrl, `/studios/${studioId}/today`, 'b');
+  await openRoute(page, baseUrl, `/studios/${studioId}/today`, { variant: 'b', demo });
   await page.getByRole('heading', { level: 1, name: /^Today,/ }).waitFor({ state: 'visible', timeout: 30_000 });
   const labButton = page.getByRole('button', { name: /A\/B Lab/i });
   await labButton.click();
@@ -444,7 +456,7 @@ async function main() {
   if (options.demo) {
     demoServer = await startDemoViteServer();
     baseUrl = demoServer.baseUrl;
-    console.log(`Started Demo Clay Co. Vite harness at ${baseUrl}`);
+    console.log(`Started Demo Clay Co. Vite sandbox at ${baseUrl}`);
   } else {
     storageStatePath = path.resolve(options.storageState);
     await fs.access(storageStatePath);
@@ -461,10 +473,6 @@ async function main() {
       reducedMotion: 'reduce',
       ...(storageStatePath ? { storageState: storageStatePath } : {}),
     });
-
-    if (options.demo) {
-      await installDemoApiRoutes(context);
-    }
 
     const page = await context.newPage();
     const studioId = options.demo
@@ -483,6 +491,7 @@ async function main() {
         studioId,
         kilnId,
         variant,
+        demo: options.demo,
         outDir: options.outDir,
         fullPage: options.fullPage,
         skipCompare: options.skipCompare,
@@ -494,6 +503,7 @@ async function main() {
       await captureAbLabHero(page, {
         baseUrl,
         studioId,
+        demo: options.demo,
         outDir: options.outDir,
         fullPage: options.fullPage,
       });

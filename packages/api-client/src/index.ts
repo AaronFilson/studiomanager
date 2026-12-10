@@ -14,6 +14,8 @@ export interface ApiClientConfig {
   baseUrl: string;
   /** Returns a bearer token for the API, or `undefined` when signed out. */
   getAccessToken: () => Promise<string | undefined>;
+  /** Custom `fetch` implementation (e.g. the in-browser Demo Clay Co. sandbox transport). Defaults to `globalThis.fetch`. */
+  fetch?: typeof fetch;
 }
 
 let errorInterceptor: number | undefined;
@@ -25,10 +27,11 @@ let errorInterceptor: number | undefined;
  * The token is attached through the client's `auth` hook, which the generated SDK
  * applies to every operation the spec marks with `bearerAuth`.
  */
-export function configureApiClient({ baseUrl, getAccessToken }: ApiClientConfig): void {
+export function configureApiClient({ baseUrl, getAccessToken, fetch: customFetch }: ApiClientConfig): void {
   client.setConfig({
     baseUrl,
     auth: () => getAccessToken(),
+    fetch: customFetch ?? ((input, init) => globalThis.fetch(input, init)),
   });
   if (errorInterceptor !== undefined) {
     client.interceptors.error.eject(errorInterceptor);

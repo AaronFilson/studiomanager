@@ -279,7 +279,9 @@ function NormalLimits({ overview }: { overview: RateLimitOverview }) {
         <caption>Limits per person, per studio</caption>
         <thead>
           <tr>
-            <th scope="col" />
+            <th scope="col">
+              <span className="sr-only">Channel</span>
+            </th>
             {fields.map((field) => (
               <th key={field.key} scope="col">
                 {field.label}
