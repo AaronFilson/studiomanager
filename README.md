@@ -48,6 +48,10 @@ environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-g
 - **Platform admin.** Which studios may use the platform-paid invoice readers, with monthly page
   caps, and per-studio API call limits with temporary boosts.
 - **Demo studio.** "Demo Clay Co.", seeded with members, kilns, pieces and more, to try the app on.
+- **Dual UI & A/B Lab.** Switch live between **Classic A** (`?ui=a`, calm single-column forms) and
+  **Workbench B** (`?ui=b`, high-density floor sidebar, batch shelf moves, printable firing slips,
+  slide-over drawers, and `Ctrl+K` / `G`-chord shortcuts), with a zero-tracker `localStorage`
+  **A/B Lab** (`?ui=auto`).
 
 ## Architecture
 
@@ -93,7 +97,7 @@ flowchart LR
   assistant --> mcp
   web -. sign in .-> entra
   mobile -. sign in .-> entra
-  assistant -. OAuth 2.1 .-> bridge
+  assistant -. "OAuth 2.1" .-> bridge
   entra -. GitHub .-> bridge
   web -. upload / read by signed URL .-> blob
   modules --> pg
@@ -223,18 +227,94 @@ After changing the API contract, regenerate the client with
 
 ## Screenshots
 
-Not captured yet. The planned screens and file names are listed in
-[docs/screenshots](docs/screenshots/README.md).
+A community pottery studio has two very different kinds of days at the screen: a casual member
+checking whether a mug is out of the glaze kiln, and a kiln tech or studio manager moving dozens of
+pots across shelves, selling bags of clay at the counter, and reconciling supplier invoices. Rather
+than forcing occasional members through a dense back-office console—or slowing floor staff down with
+one-at-a-time forms—the web app ships **two full interfaces over the exact same routes, permissions,
+and live TanStack Query cache**:
 
-<!--
-When the images exist, replace this section with:
-![Today at Demo Clay Co.](docs/screenshots/today.png)
-![Pieces](docs/screenshots/pieces.png)
-![Kiln load](docs/screenshots/kiln-load.png)
-![Invoice review, comparing readers](docs/screenshots/invoice-compare-readers.png)
-![Admin: invoice readers and call limits](docs/screenshots/admin-limits.png)
-![Assistant suggestions](docs/screenshots/assistant-suggestions.png)
--->
+- **Classic A (`?ui=a`)** — calm, narrow single-column pages where forms sit in plain sight and
+  nothing hides behind drawers, tabs, or hotkeys. Zero learning curve for members or a volunteer
+  covering one shift.
+- **Workbench B (`?ui=b`)** — a wide studio-floor cockpit: persistent icon sidebar, clickable KPI
+  strips and one-click triage pills, shelf-first piece cards with multi-select batch moves and
+  black-and-white `@media print` ware-board firing slips, slide-over drawers (`N` to drop off
+  greenware without leaving the shelf), quick cone and glaze-bucket preset chips, a counter clay POS
+  tab, `G`-chord navigation (`G T`, `G P`, `G K`), a `Ctrl+K` command and `#piece` jump bar, a
+  layer-aware `?` reference guide (`Escape` closes help without losing unsaved drawer input), and a
+  role-aware setup wizard.
+- **Built-in, zero-tracker A/B Lab (`?ui=auto`)** — flip between **Classic A** and **Workbench B**
+  mid-task in the header without losing your place. Sharing a `?ui=auto` link deals newcomers a
+  sticky 50/50 split, and the **A/B Lab** popover counts views, completed tasks, and switches purely
+  in `localStorage`—no third-party analytics SDKs—so [pilot studios](docs/pilot) can judge floor
+  ergonomics from real task counts instead of guesswork.
+
+![UI A/B Testing Lab popover open over Workbench B at Demo Clay Co.](docs/screenshots/ab-lab.png)
+
+### Classic A vs. Workbench B side by side
+
+Click any screenshot to inspect the full `1440×900` view. See
+[docs/screenshots](docs/screenshots/README.md) to regenerate all 13 images deterministically with
+Playwright (`--demo` or against a live deployment).
+
+#### 1. Studio Today (`/studios/{id}/today`)
+Linear handover bullet list in **Classic A** vs. clickable floor KPI cards, direct triage action
+pills (`Inspect kiln →`, `Maintenance →`, `Review shelf →`, `Triage →`), and persistent floor
+navigation in **Workbench B**.
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Today at Demo Clay Co. — Classic A](docs/screenshots/today-a.png) | ![Today at Demo Clay Co. — Workbench B](docs/screenshots/today-b.png) |
+
+#### 2. Pieces & Shelf Management (`/studios/{id}/pieces`)
+**Classic A** places the greenware intake form inline at the top of the page above a table;
+**Workbench B** tucks intake into an `N`-hotkey slide-over drawer so the piece shelf, pottery
+thumbnails, shelf tags (`Shelf B2`), stage pills, `/` instant search, and multi-select batch bar
+(`Print 2 slips`, `Move 2 to Picked up →`) own the screen.
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Pieces — Classic A](docs/screenshots/pieces-a.png) | ![Pieces — Workbench B](docs/screenshots/pieces-b.png) |
+
+#### 3. Kiln Loading & Per-Member Queue Caps (`/studios/{id}/kilns/{kilnId}`)
+**Classic A** stacks kiln facts, the waiting queue, CSV log import, and firing history on one page;
+**Workbench B** organizes the kiln into focused tabs (`Load kiln`, `Firing log`,
+`Import controller CSV`, `Service status`) with a live service pill, one-tap `Cone 06` / `Cone 04`
+chips, and longest-waiting queue fill that greys out pieces over the per-member load cap.
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Kiln load — Classic A](docs/screenshots/kiln-load-a.png) | ![Kiln load — Workbench B](docs/screenshots/kiln-load-b.png) |
+
+#### 4. Supplier Invoice Review & Compare Readers (`/studios/{id}/supplies`)
+Side-by-side evaluation of **Claude**, **Google Document AI**, and **Azure Document Intelligence**
+on the same clay supplier invoice—comparing extracted totals, catching a missing pallet-freight line
+automatically, and reporting latency, page count, and USD cost—inline in **Classic A** vs. under the
+badged `Orders & invoices` workflow tab in **Workbench B**.
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Invoice review, comparing readers — Classic A](docs/screenshots/invoice-compare-readers-a.png) | ![Invoice review, comparing readers — Workbench B](docs/screenshots/invoice-compare-readers-b.png) |
+
+#### 5. Platform Admin: Rate Limits & Demo Boosts (`/admin`)
+Stacked service administration in **Classic A** vs. a 5-tab platform console (`Limits & boosts`,
+`API & MCP usage`, `Demo studio`, `Invoice readers`, `History`) in **Workbench B**, showing per-user
+MCP and API token buckets alongside an active 30-minute unlimited demo boost easing back to normal.
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Admin: call limits and demo boost — Classic A](docs/screenshots/admin-limits-a.png) | ![Admin: call limits and demo boost — Workbench B](docs/screenshots/admin-limits-b.png) |
+
+#### 6. AI Assistant Suggestions over MCP (`/studios/{id}/suggestions`)
+Human-in-the-loop MCP proposals—a par-level glaze material reorder, a follow-up maintenance schedule
+for a grinding wheel pedal, and a shelf pickup notice—with token attribution and `Approve` /
+`Reject` controls in **Classic A** vs. **Workbench B** (`3 waiting` status badge and contextual `?`
+help).
+
+| Classic A (`?ui=a`) | Workbench B (`?ui=b`) |
+|---|---|
+| ![Assistant suggestions — Classic A](docs/screenshots/assistant-suggestions-a.png) | ![Assistant suggestions — Workbench B](docs/screenshots/assistant-suggestions-b.png) |
 
 ## Further reading
 
