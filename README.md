@@ -12,13 +12,15 @@ propose changes over MCP, and staff approve them. The backend is a Spring Boot m
 on Java 25 and PostgreSQL. The clients are a React web app and an Expo mobile app.
 
 **Live:** [studiomanager.glazecalcapp.com](https://studiomanager.glazecalcapp.com)
-([try Demo Clay Co. with no sign-up](https://studiomanager.glazecalcapp.com/?demo=1&ui=b)) — a dev
+([try Demo Clay Co. with no sign-up](https://studiomanager.glazecalcapp.com/?demo=1&ui=b) ·
+[architecture case study](https://aaronfilson.github.io/case-studies/studiomanager-architecture.html)) — a dev
 environment runs on Azure (West US), deployed by CI on every merge to `main`. No studio uses it yet.
 The [first-deploy runbook](docs/runbooks/first-deploy.md) takes an empty Azure subscription to a
 running environment. Recent plans cover [glaze chemistry & Glazecalc](docs/planning/14-glaze-book-plan.md),
 [MCP OAuth 2.1](docs/planning/17-mcp-and-api-tokens-plan.md),
-[reading real invoices](docs/planning/24-invoice-reading-upgrade-plan.md), and
-[mobile parity](docs/planning/25-mobile-parity-plan.md).
+[reading real invoices](docs/planning/24-invoice-reading-upgrade-plan.md),
+[mobile parity](docs/planning/25-mobile-parity-plan.md), and
+[public demo, OpenTelemetry & benchmarks](docs/planning/27-public-demo-and-portfolio-signals-plan.md).
 
 ## Feature tour
 
@@ -92,7 +94,7 @@ flowchart LR
     claude["Claude API"]
     gdai["Google Document AI"]
     adi["Azure Document<br/>Intelligence"]
-    appi["Application Insights"]
+    appi["Application Insights<br/>(or local Grafana LGTM)"]
   end
 
   web --> rest
@@ -137,7 +139,8 @@ flowchart LR
   app refuses to start if its database login could bypass RLS
   ([ADR 3](docs/adr/0003-tenant-isolation-with-row-level-security.md)). On the write side,
   Hibernate's `@TenantId` fills in and filters the studio too
-  ([ADR 21](docs/adr/0021-hibernate-with-tenant-id-for-the-write-side.md)).
+  ([ADR 21](docs/adr/0021-hibernate-with-tenant-id-for-the-write-side.md);
+  [2-replica `k6` RLS benchmark](docs/benchmarks/load-test.md)).
 - **OpenAPI first.** The server interfaces and the TypeScript client are generated from
   [`studiomanager.yaml`](api/src/main/openapi/studiomanager.yaml). Drift fails the build
   ([ADR 4](docs/adr/0004-openapi-first-contract.md)).
@@ -187,16 +190,19 @@ flowchart LR
 - **CodeQL** on pushes, pull requests and weekly; **Dependabot** for updates; STRIDE
   [threat model](docs/security/threat-model.md) and [security policy](SECURITY.md).
 - **Terraform** is checked in CI (fmt, validate, `terraform test`, TFLint) and planned on PRs.
-- **ADRs** record each decision: [docs/adr](docs/adr).
+- **ADRs** record each decision ([27 ADRs](docs/adr)).
 - **OpenTelemetry observability:** OTLP export locally to Grafana LGTM
   (`docker compose --profile observability up -d`,
   [runbook & Tempo trace waterfalls](docs/runbooks/observability.md)) and Application Insights in
   Azure ([ADR 13](docs/adr/0013-opentelemetry-to-application-insights.md)), propagating
   `tenant.studio_id` across virtual-thread transactional outbox and invoice-reader spans.
 - **Quantitative evals & multi-replica benchmarks:** CI-gated
-  [invoice-reader evaluation](docs/evals/invoice-readers.md) across 31 documents (`dev`/`test`
-  splits, discrepancy catch rates, cost per 1,000 pages) and a reproducible 2-replica `k6` +
-  PostgreSQL 18 RLS [load and contention benchmark](docs/benchmarks/load-test.md).
+  [invoice-reader evaluation](docs/evals/invoice-readers.md) across 31 documents (`13 dev` /
+  `18 test` splits, `97.5%` Claude Opus 5.5 field accuracy, `100%` discrepancy catch rate, `0`
+  silent misses, cost per 1,000 pages) and a reproducible 2-replica `k6` + PostgreSQL 18 RLS
+  [load and contention benchmark](docs/benchmarks/load-test.md) (`48` concurrent VUs across 4
+  studios: `+51.0%` throughput and `-60.6%` RLS read `p95` to `423.7 ms` after HikariCP & `Capped`
+  `LIMIT N+1` tuning, `50/50` replica balance, `0` `5xx` errors).
 - **Web and mobile:** CI type-checks, lints, tests and builds them, and fails if the generated
   client is out of date. The web tests use Vitest, Testing Library and MSW.
 
@@ -233,7 +239,8 @@ bash scripts/benchmark-multi-replica.sh # run 2-replica k6 + PostgreSQL 18 RLS b
 ```
 
 The scripts find a JDK 25 and run the pinned pnpm. `docker compose up -d` starts PostgreSQL 18
-with the app's database roles. Signing in needs an Entra External ID tenant and two app
+with the app's database roles and Azurite (`docker compose --profile observability up -d` adds
+Grafana, Tempo, Prometheus and Loki on `:3000`). Signing in needs an Entra External ID tenant and two app
 registrations; steps 1 to 4 of the [first-deploy runbook](docs/runbooks/first-deploy.md) set them
 up, and the free tier is enough. Copy `web/.env.example` to `web/.env.local` for the web app.
 
@@ -270,8 +277,9 @@ and live TanStack Query cache**:
 ### Classic A vs. Workbench B side by side
 
 Click any screenshot to inspect the full `1440×900` view. See
-[docs/screenshots](docs/screenshots/README.md) to regenerate all 13 images deterministically with
-Playwright (`--demo` or against a live deployment).
+[docs/screenshots](docs/screenshots/README.md) to regenerate all 13 UI screenshots deterministically
+with Playwright (`--demo` or against a live deployment), plus 2 OpenTelemetry Grafana Tempo trace
+waterfalls.
 
 #### 1. Studio Today (`/studios/{id}/today`)
 Linear handover bullet list in **Classic A** vs. clickable floor KPI cards, direct triage action
@@ -331,9 +339,24 @@ help).
 |---|---|
 | ![Assistant suggestions — Classic A](docs/screenshots/assistant-suggestions-a.png) | ![Assistant suggestions — Workbench B](docs/screenshots/assistant-suggestions-b.png) |
 
+### OpenTelemetry Trace Waterfalls (Grafana Tempo)
+
+Captured via the local `observability` Docker Compose profile (`grafana/otel-lgtm` +
+`SPRING_PROFILES_ACTIVE=observability`; see [observability.md](docs/runbooks/observability.md)).
+Left: `POST /api/v1/studios/{studioId}/notices` propagating `tenant.studio_id` across a virtual
+thread into `outbox.dispatch` (`NotificationCreated`). Right:
+`POST /api/v1/studios/{studioId}/invoices/{invoiceId}/complete` handing off to `SystemActor.INVOICE_READER`
+(`tenant.principal_kind="SYSTEM"`) and `invoice.reader.read` (`CLAUDE` / `claude-opus-5-5`) with
+zero HikariCP database connection held during the 2.06 s LLM call.
+
+| Transactional Outbox Dispatch (`outbox.dispatch`) | Zero-Connection LLM Invoice Read (`invoice.reader.read`) |
+|---|---|
+| ![Grafana Tempo waterfall — studio notice to async outbox.dispatch](docs/screenshots/otel-outbox-waterfall.png) | ![Grafana Tempo waterfall — async InvoiceReadingJob and invoice.reader.read](docs/screenshots/otel-invoice-waterfall.png) |
+
 ## Further reading
 
-- [Architecture decision records](docs/adr)
+- [Architecture case study](https://aaronfilson.github.io/case-studies/studiomanager-architecture.html)
+- [27 architecture decision records](docs/adr)
 - [Quantitative invoice-reader evaluation](docs/evals/invoice-readers.md)
 - [Multi-replica `k6` load & PostgreSQL 18 RLS benchmark](docs/benchmarks/load-test.md)
 - [Local OpenTelemetry & Grafana LGTM runbook](docs/runbooks/observability.md)
