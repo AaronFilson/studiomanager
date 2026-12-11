@@ -1,0 +1,25 @@
+# Local OpenTelemetry OTLP export to `compose.yaml`'s `observability` profile (`grafana/otel-lgtm`).
+# Start the collector and Grafana with `docker compose --profile observability up -d`, then run the
+# API with `SPRING_PROFILES_ACTIVE=observability`. Production Azure uses `application-azure.yaml`
+# instead, exporting to Application Insights via `APPLICATIONINSIGHTS_CONNECTION_STRING`.
+spring:
+  autoconfigure:
+    exclude:
+      # Without APPLICATIONINSIGHTS_CONNECTION_STRING, AzureSpringMonitorAutoConfiguration registers
+      # a properties customizer that forces otel.{traces,metrics,logs}.exporter=none, suppressing
+      # OTLP export. Excluding it locally lets OpenTelemetry's Spring Boot starter export OTLP.
+      - com.azure.spring.cloud.autoconfigure.monitor.implementation.AzureSpringMonitorAutoConfiguration
+
+otel:
+  sdk:
+    disabled: false
+  traces:
+    exporter: otlp
+  metrics:
+    exporter: otlp
+  logs:
+    exporter: otlp
+  exporter:
+    otlp:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}
+      protocol: http/protobuf

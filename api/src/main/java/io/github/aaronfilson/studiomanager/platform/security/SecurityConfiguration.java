@@ -10,6 +10,7 @@ import io.github.aaronfilson.studiomanager.platform.tenancy.PlatformAdmin;
 import io.github.aaronfilson.studiomanager.platform.tenancy.PlatformAdminFilter;
 import io.github.aaronfilson.studiomanager.platform.tenancy.RolePermissions;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContextFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -25,7 +26,6 @@ import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -36,6 +36,7 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -138,8 +139,10 @@ class SecurityConfiguration {
             exceptions.authenticationEntryPoint(problems).accessDeniedHandler(problems))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        // Tokens travel in the Authorization header, never a cookie, so there is no CSRF to defend
-        .csrf(AbstractHttpConfigurer::disable)
+        // Keep CsrfFilter active for any cookie-bearing request without an explicit Bearer header,
+        // while allowing stateless Authorization: Bearer calls and cookie-less 401 challenges.
+        .csrf(csrf ->
+            csrf.requireCsrfProtectionMatcher(SecurityConfiguration::requiresCsrfProtection))
         .cors(Customizer.withDefaults())
         .addFilterBefore(
             new ApiTokenAuthenticationFilter(apiTokens, problems),
@@ -150,6 +153,25 @@ class SecurityConfiguration {
             AuthorizationFilter.class)
         .addFilterAfter(new PlatformAdminFilter(), TenantContextFilter.class);
     return http.build();
+  }
+
+  /**
+   * Enforces CSRF tokens whenever a state-changing request carries browser cookies without an
+   * explicit {@code Authorization: Bearer} credential. Legitimate API clients authenticate via the
+   * {@code Authorization} header (which browsers never attach automatically cross-origin), while
+   * cookie-less unauthenticated probes still reach the OAuth 2.0 entry point for {@code 401
+   * WWW-Authenticate} discovery (RFC 9728).
+   */
+  private static boolean requiresCsrfProtection(HttpServletRequest request) {
+    if (!CsrfFilter.DEFAULT_CSRF_MATCHER.matches(request)) {
+      return false;
+    }
+    String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+    if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+      return false;
+    }
+    return request.getHeader(HttpHeaders.COOKIE) != null
+        || (request.getCookies() != null && request.getCookies().length > 0);
   }
 
   /**

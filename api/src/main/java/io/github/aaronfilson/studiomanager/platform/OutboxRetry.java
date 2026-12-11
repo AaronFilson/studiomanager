@@ -2,6 +2,7 @@ package io.github.aaronfilson.studiomanager.platform;
 
 import io.github.aaronfilson.studiomanager.platform.sweep.Sweep;
 import io.github.aaronfilson.studiomanager.platform.sweep.SweepRunner;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import java.time.Duration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.modulith.events.FailedEventPublications;
@@ -25,10 +26,12 @@ class OutboxRetry implements Sweep {
 
   private final FailedEventPublications failed;
   private final SweepRunner sweeps;
+  private final StudioTelemetry telemetry;
 
-  OutboxRetry(FailedEventPublications failed, SweepRunner sweeps) {
+  OutboxRetry(FailedEventPublications failed, SweepRunner sweeps, StudioTelemetry telemetry) {
     this.failed = failed;
     this.sweeps = sweeps;
+    this.telemetry = telemetry;
   }
 
   @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT5M")
@@ -43,9 +46,15 @@ class OutboxRetry implements Sweep {
 
   @Override
   public void sweep() {
-    failed.resubmit(
-        ResubmissionOptions.defaults()
-            .withMinAge(MIN_AGE)
-            .withFilter(publication -> publication.getCompletionAttempts() < MAX_ATTEMPTS));
+    telemetry.traceOutboxDispatch(
+        "outbox",
+        "OutboxRetrySweep",
+        null,
+        () ->
+            failed.resubmit(
+                ResubmissionOptions.defaults()
+                    .withMinAge(MIN_AGE)
+                    .withFilter(
+                        publication -> publication.getCompletionAttempts() < MAX_ATTEMPTS)));
   }
 }

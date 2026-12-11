@@ -3,7 +3,9 @@ package io.github.aaronfilson.studiomanager.invoice;
 import io.github.aaronfilson.studiomanager.platform.ConflictException;
 import io.github.aaronfilson.studiomanager.platform.NotFoundException;
 import io.github.aaronfilson.studiomanager.platform.storage.BlobStore;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
+import io.opentelemetry.context.Context;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,6 +64,7 @@ class ReaderComparison {
   private final BlobStore blobs;
   private final TransactionOperations transactions;
   private final Clock clock;
+  private final StudioTelemetry telemetry;
 
   ReaderComparison(
       InvoiceRepository invoices,
@@ -70,7 +73,8 @@ class ReaderComparison {
       InvoiceReaders readers,
       BlobStore blobs,
       TransactionOperations transactions,
-      Clock clock) {
+      Clock clock,
+      StudioTelemetry telemetry) {
     this.invoices = invoices;
     this.reads = reads;
     this.queries = queries;
@@ -78,6 +82,7 @@ class ReaderComparison {
     this.blobs = blobs;
     this.transactions = transactions;
     this.clock = clock;
+    this.telemetry = telemetry;
   }
 
   List<Compared> compare(UUID studioId, UUID invoiceId) {
@@ -105,12 +110,14 @@ class ReaderComparison {
     // The readers run at the same time, so Compare takes as long as the slowest one, not all of
     // them added up. Each task is bound to the caller's studio: row-level security reads it.
     TenantContext caller = TenantContext.require();
+    Context parentTrace = Context.current();
     List<Future<Compared>> goes = new ArrayList<>();
     try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
       for (InvoiceReader reader : readers.everyForBoundStudio()) {
         goes.add(
             pool.submit(
-                () -> TenantContext.callAs(caller, () -> go(reader, studioId, invoiceId, file))));
+                parentTrace.wrap(() ->
+                    TenantContext.callAs(caller, () -> go(reader, studioId, invoiceId, file)))));
       }
     }
     List<Compared> compared = new ArrayList<>();
@@ -152,22 +159,45 @@ class ReaderComparison {
   }
 
   private Compared run(InvoiceReader reader, UUID studioId, UUID invoiceId, InvoiceFile file) {
+    record Attempt(
+        @Nullable ReaderResult result, InvoiceRead.Outcome outcome, @Nullable String note) {}
     long startedNanos = System.nanoTime();
-    ReaderResult result = null;
-    InvoiceRead.Outcome outcome;
-    String note = null;
-    try {
-      result = reader.read(file);
-      outcome = InvoiceRead.Outcome.READ;
-    } catch (InvoiceReadException e) {
-      InvoiceFailures.log(log, reader.kind(), invoiceId, e);
-      outcome = InvoiceRead.Outcome.of(e.failure());
-      note = e.getMessage();
-    } catch (RuntimeException e) {
-      InvoiceFailures.logUnexpected(log, reader.kind(), invoiceId, e);
-      outcome = InvoiceRead.Outcome.UNAVAILABLE;
-      note = InvoiceFailures.UNEXPECTED;
-    }
+    Attempt attempt =
+        telemetry.traceInvoiceReaderRead(
+            reader.kind().name(),
+            "compare",
+            studioId,
+            recordSpan -> {
+              ReaderResult readResult = null;
+              InvoiceRead.Outcome readOutcome;
+              String readNote = null;
+              Throwable failure = null;
+              try {
+                readResult = reader.read(file);
+                readOutcome = InvoiceRead.Outcome.READ;
+              } catch (InvoiceReadException e) {
+                InvoiceFailures.log(log, reader.kind(), invoiceId, e);
+                readOutcome = InvoiceRead.Outcome.of(e.failure());
+                readNote = e.getMessage();
+                failure = e;
+              } catch (RuntimeException e) {
+                InvoiceFailures.logUnexpected(log, reader.kind(), invoiceId, e);
+                readOutcome = InvoiceRead.Outcome.UNAVAILABLE;
+                readNote = InvoiceFailures.UNEXPECTED;
+                failure = e;
+              }
+              ReaderResult.Usage usage = readResult == null ? null : readResult.usage();
+              recordSpan.accept(
+                  new StudioTelemetry.InvoiceReaderRecording(
+                      readOutcome.name(),
+                      usage == null ? null : usage.pages(),
+                      usage == null ? null : usage.model(),
+                      failure));
+              return new Attempt(readResult, readOutcome, readNote);
+            });
+    ReaderResult result = attempt.result();
+    InvoiceRead.Outcome outcome = attempt.outcome();
+    String note = attempt.note();
     long elapsed = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
     ReaderResult.Usage usage = result == null ? null : result.usage();
     InvoiceRead.Outcome ended = outcome;

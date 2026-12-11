@@ -160,7 +160,8 @@ flowchart LR
   once its project is applied ([runbook](docs/runbooks/google-document-ai.md)). "Compare readers"
   runs one invoice through all three and says why any of them didn't run
   ([ADR 18](docs/adr/0018-invoice-readers.md), [24](docs/adr/0024-platform-admin-and-live-settings.md),
-  [plan 24](docs/planning/24-invoice-reading-upgrade-plan.md)).
+  [plan 24](docs/planning/24-invoice-reading-upgrade-plan.md),
+  [published eval](docs/evals/invoice-readers.md)).
 - **Identity** comes from Microsoft Entra External ID; the API is a plain OAuth resource server
   ([ADR 7](docs/adr/0007-identity-with-entra-external-id.md)). A small Spring Authorization Server
   bridge adds GitHub sign-in ([ADR 20](docs/adr/0020-github-sign-in-bridge.md)) and MCP OAuth 2.1
@@ -187,6 +188,15 @@ flowchart LR
   [threat model](docs/security/threat-model.md) and [security policy](SECURITY.md).
 - **Terraform** is checked in CI (fmt, validate, `terraform test`, TFLint) and planned on PRs.
 - **ADRs** record each decision: [docs/adr](docs/adr).
+- **OpenTelemetry observability:** OTLP export locally to Grafana LGTM
+  (`docker compose --profile observability up -d`,
+  [runbook & Tempo trace waterfalls](docs/runbooks/observability.md)) and Application Insights in
+  Azure ([ADR 13](docs/adr/0013-opentelemetry-to-application-insights.md)), propagating
+  `tenant.studio_id` across virtual-thread transactional outbox and invoice-reader spans.
+- **Quantitative evals & multi-replica benchmarks:** CI-gated
+  [invoice-reader evaluation](docs/evals/invoice-readers.md) across 31 documents (`dev`/`test`
+  splits, discrepancy catch rates, cost per 1,000 pages) and a reproducible 2-replica `k6` +
+  PostgreSQL 18 RLS [load and contention benchmark](docs/benchmarks/load-test.md).
 - **Web and mobile:** CI type-checks, lints, tests and builds them, and fails if the generated
   client is out of date. The web tests use Vitest, Testing Library and MSW.
 
@@ -218,6 +228,8 @@ bash scripts/integration.sh test       # API with Docker integration tests, insi
 bash scripts/web-linux.sh              # the CI JS job (packages, web, mobile) in a node:24 container
 bash scripts/sync-generated.sh         # regenerate OpenAPI client, routeTree and mobile assets in WSL Docker
 bash scripts/eval-sources.sh --list    # list or sparse-clone public invoice eval datasets
+bash scripts/invoice-eval-report.sh    # regenerate docs/evals/invoice-readers.md from committed recordings
+bash scripts/benchmark-multi-replica.sh # run 2-replica k6 + PostgreSQL 18 RLS benchmark in Docker
 ```
 
 The scripts find a JDK 25 and run the pinned pnpm. `docker compose up -d` starts PostgreSQL 18
@@ -322,6 +334,9 @@ help).
 ## Further reading
 
 - [Architecture decision records](docs/adr)
+- [Quantitative invoice-reader evaluation](docs/evals/invoice-readers.md)
+- [Multi-replica `k6` load & PostgreSQL 18 RLS benchmark](docs/benchmarks/load-test.md)
+- [Local OpenTelemetry & Grafana LGTM runbook](docs/runbooks/observability.md)
 - [Plans and research](docs/planning), including the
   [invoice reading plan](docs/planning/24-invoice-reading-upgrade-plan.md) and
   [mobile parity plan](docs/planning/25-mobile-parity-plan.md)
