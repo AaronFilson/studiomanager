@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.notify;
 import io.github.aaronfilson.studiomanager.platform.mail.Email;
 import io.github.aaronfilson.studiomanager.platform.mail.EmailSender;
 import io.github.aaronfilson.studiomanager.platform.mail.MailProperties;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import java.net.URI;
 import java.util.List;
@@ -26,26 +27,39 @@ class NotificationEmails {
   private final AccountDirectory accounts;
   private final EmailSender sender;
   private final URI webOrigin;
+  private final StudioTelemetry telemetry;
 
-  NotificationEmails(AccountDirectory accounts, EmailSender sender, MailProperties mail) {
+  NotificationEmails(
+      AccountDirectory accounts,
+      EmailSender sender,
+      MailProperties mail,
+      StudioTelemetry telemetry) {
     this.accounts = accounts;
     this.sender = sender;
     this.webOrigin = mail.webOrigin();
+    this.telemetry = telemetry;
   }
 
   @ApplicationModuleListener
   void on(NotificationCreated notification) {
-    String address =
-        accounts.emails(List.of(notification.accountId())).get(notification.accountId());
-    if (address == null) {
-      // The identity provider gave no email; the notice is still in their inbox
-      log.debug(
-          "No email for account {}, notification {} stays in the inbox only",
-          notification.accountId(),
-          notification.notificationId());
-      return;
-    }
-    sender.send(email(address, notification));
+    telemetry.traceOutboxDispatch(
+        "notify",
+        "NotificationCreated",
+        notification.studioId(),
+        () -> {
+          String address =
+              accounts.emails(List.of(notification.accountId())).get(notification.accountId());
+          if (address == null) {
+            // The identity provider gave no email; the notice is still in their inbox
+            log.debug(
+                "No email for account {}, notification {} stays in the inbox only",
+                notification.accountId(),
+                notification.notificationId());
+            return "skipped";
+          }
+          sender.send(email(address, notification));
+          return "completed";
+        });
   }
 
   private Email email(String address, NotificationCreated notification) {

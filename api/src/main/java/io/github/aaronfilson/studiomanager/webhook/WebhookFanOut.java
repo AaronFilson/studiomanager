@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.webhook;
 import io.github.aaronfilson.studiomanager.glaze.GlazeMixed;
 import io.github.aaronfilson.studiomanager.kiln.FiringCompleted;
 import io.github.aaronfilson.studiomanager.piece.PieceReceived;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import io.github.aaronfilson.studiomanager.platform.tenancy.StudioRole;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
@@ -47,6 +48,7 @@ class WebhookFanOut {
   private final StudioMembers members;
   private final TransactionOperations transactions;
   private final Clock clock;
+  private final StudioTelemetry telemetry;
 
   WebhookFanOut(
       WebhookEvents events,
@@ -54,13 +56,15 @@ class WebhookFanOut {
       StudioService studios,
       StudioMembers members,
       TransactionOperations transactions,
-      Clock clock) {
+      Clock clock,
+      StudioTelemetry telemetry) {
     this.events = events;
     this.accounts = accounts;
     this.studios = studios;
     this.members = members;
     this.transactions = transactions;
     this.clock = clock;
+    this.telemetry = telemetry;
   }
 
   /**
@@ -170,7 +174,11 @@ class WebhookFanOut {
     TenantContext.callAs(
         member,
         () -> {
-          transactions.executeWithoutResult(tx -> publishJoined(joined));
+          telemetry.traceOutboxDispatch(
+              "webhook",
+              "MemberJoined",
+              joined.studioId(),
+              () -> transactions.executeWithoutResult(tx -> publishJoined(joined)));
           return joined;
         });
   }

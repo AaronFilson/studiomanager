@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: studiomanager
       POSTGRES_PASSWORD: studiomanager
     ports:
-      - "5432:5432"
+      - "${STUDIOMANAGER_DB_PORT:-5432}:5432"
     volumes:
       - ./api/dev/postgres-init:/docker-entrypoint-initdb.d:ro
       # PostgreSQL 18 images keep data under /var/lib/postgresql/<major>
@@ -36,6 +36,17 @@ services:
     profiles: ["stream"]
     ports:
       - "9092:9092"
+
+  # OpenTelemetry Collector + Grafana + Tempo + Prometheus + Loki:
+  # `docker compose --profile observability up -d`, then run the API with
+  # `SPRING_PROFILES_ACTIVE=observability` (see docs/runbooks/observability.md).
+  lgtm:
+    image: grafana/otel-lgtm:0.11.18
+    profiles: ["observability"]
+    ports:
+      - "${STUDIOMANAGER_GRAFANA_PORT:-3000}:3000"
+      - "${STUDIOMANAGER_OTLP_GRPC_PORT:-4317}:4317"
+      - "${STUDIOMANAGER_OTLP_HTTP_PORT:-4318}:4318"
 
 volumes:
   postgres-data:

@@ -11,6 +11,8 @@ Deterministic `1440×900` light-mode screenshots of **Demo Clay Co.**, captured 
 | `invoice-compare-readers-a.png`, `invoice-compare-readers-b.png` | Invoice review & Compare readers | `/studios/{id}/supplies` | Side-by-side Claude, Google Document AI, and Azure Document Intelligence comparison (fields, discrepancies, latency, pages, USD cost) in single-page view vs. dedicated `Orders & invoices` workflow tab |
 | `admin-limits-a.png`, `admin-limits-b.png` | Platform admin | `/admin` | Stacked service console vs. 5-tab platform console (`Limits & boosts`, `API & MCP usage`, `Demo studio`, `Invoice readers`, `History`) with an active demo rate-limit boost |
 | `assistant-suggestions-a.png`, `assistant-suggestions-b.png` | Assistant suggestions | `/studios/{id}/suggestions` | Pending MCP proposals (par-level reorder, equipment maintenance schedule, studio notice) awaiting staff approval in Classic vs. Workbench layout |
+| `otel-outbox-waterfall.png` | OpenTelemetry outbox waterfall | Grafana Explore → Tempo | `POST /api/v1/studios/{studioId}/notices` propagating `tenant.studio_id` into async virtual-thread `outbox.dispatch` (`NotificationCreated`) |
+| `otel-invoice-waterfall.png` | OpenTelemetry invoice-reader waterfall | Grafana Explore → Tempo | `POST /api/v1/studios/{studioId}/invoices/{invoiceId}/complete` handing off to `SYSTEM` `outbox.dispatch` and `invoice.reader.read` (`CLAUDE`) with zero DB connection held during LLM I/O |
 
 ## Regenerating deterministically (no credentials or cloud spend)
 

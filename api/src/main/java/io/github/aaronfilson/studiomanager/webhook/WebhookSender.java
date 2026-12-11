@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.webhook;
 import io.github.aaronfilson.studiomanager.platform.Uuids;
 import io.github.aaronfilson.studiomanager.platform.http.SafeHttpClient;
 import io.github.aaronfilson.studiomanager.platform.http.SafeHttpClient.UnsafeUrlException;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -46,6 +47,7 @@ class WebhookSender {
   private final ApplicationEventPublisher events;
   private final MeterRegistry meters;
   private final Clock clock;
+  private final StudioTelemetry telemetry;
 
   WebhookSender(
       WebhookQueries queries,
@@ -54,7 +56,8 @@ class WebhookSender {
       WebhookSecrets secrets,
       ApplicationEventPublisher events,
       MeterRegistry meters,
-      Clock clock) {
+      Clock clock,
+      StudioTelemetry telemetry) {
     this.queries = queries;
     this.transactions = transactions;
     this.http = http;
@@ -62,6 +65,7 @@ class WebhookSender {
     this.events = events;
     this.meters = meters;
     this.clock = clock;
+    this.telemetry = telemetry;
   }
 
   /** {@link #attempt}, on another thread, so the request that caused the event isn't held up. */
@@ -87,21 +91,35 @@ class WebhookSender {
     return TenantContext.callAs(
         as,
         () -> {
-          Instant claimedAt = clock.instant();
-          Claimed claimed =
-              transactions.execute(
-                  tx -> queries.claim(deliveryId, claimedAt, claimedAt.plus(CLAIM)).orElse(null));
-          if (claimed == null) {
-            return false;
-          }
-          Outcome outcome = send(claimed);
-          DeliveryResult result =
-              transactions.execute(tx -> record(claimed, outcome, clock.instant()));
-          if (result == null) {
-            return false;
-          }
-          countOutcome(result);
-          return result == DeliveryResult.DELIVERED;
+          String outcomeLabel =
+              telemetry.traceOutboxDispatch(
+                  "webhook",
+                  "WebhookDelivery",
+                  as.studioId(),
+                  () -> {
+                    Instant claimedAt = clock.instant();
+                    Claimed claimed =
+                        transactions.execute(tx ->
+                            queries
+                                .claim(deliveryId, claimedAt, claimedAt.plus(CLAIM))
+                                .orElse(null));
+                    if (claimed == null) {
+                      return "skipped";
+                    }
+                    Outcome outcome = send(claimed);
+                    DeliveryResult result =
+                        transactions.execute(tx -> record(claimed, outcome, clock.instant()));
+                    if (result == null) {
+                      return "skipped";
+                    }
+                    countOutcome(result);
+                    return switch (result) {
+                      case DELIVERED -> "delivered";
+                      case WILL_RETRY -> "will_retry";
+                      case GAVE_UP -> "gave_up";
+                    };
+                  });
+          return "delivered".equals(outcomeLabel);
         });
   }
 

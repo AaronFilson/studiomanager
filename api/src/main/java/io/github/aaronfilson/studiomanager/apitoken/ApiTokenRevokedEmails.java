@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.apitoken;
 import io.github.aaronfilson.studiomanager.platform.mail.Email;
 import io.github.aaronfilson.studiomanager.platform.mail.EmailSender;
 import io.github.aaronfilson.studiomanager.platform.mail.MailProperties;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import java.net.URI;
 import java.util.List;
@@ -23,25 +24,38 @@ class ApiTokenRevokedEmails {
   private final AccountDirectory accounts;
   private final EmailSender sender;
   private final URI webOrigin;
+  private final StudioTelemetry telemetry;
 
-  ApiTokenRevokedEmails(AccountDirectory accounts, EmailSender sender, MailProperties mail) {
+  ApiTokenRevokedEmails(
+      AccountDirectory accounts,
+      EmailSender sender,
+      MailProperties mail,
+      StudioTelemetry telemetry) {
     this.accounts = accounts;
     this.sender = sender;
     this.webOrigin = mail.webOrigin();
+    this.telemetry = telemetry;
   }
 
   @ApplicationModuleListener
   void on(ApiTokenRevoked revoked) {
-    String address =
-        accounts.emails(List.of(revoked.ownerAccountId())).get(revoked.ownerAccountId());
-    if (address == null) {
-      log.debug(
-          "No email for account {}, so no notice that token {} was revoked",
-          revoked.ownerAccountId(),
-          revoked.tokenId());
-      return;
-    }
-    sender.send(email(address, revoked));
+    telemetry.traceOutboxDispatch(
+        "apitoken",
+        "ApiTokenRevoked",
+        revoked.studioId(),
+        () -> {
+          String address =
+              accounts.emails(List.of(revoked.ownerAccountId())).get(revoked.ownerAccountId());
+          if (address == null) {
+            log.debug(
+                "No email for account {}, so no notice that token {} was revoked",
+                revoked.ownerAccountId(),
+                revoked.tokenId());
+            return "skipped";
+          }
+          sender.send(email(address, revoked));
+          return "completed";
+        });
   }
 
   private Email email(String address, ApiTokenRevoked revoked) {

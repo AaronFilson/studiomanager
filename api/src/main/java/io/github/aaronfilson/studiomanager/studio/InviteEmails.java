@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.studio;
 import io.github.aaronfilson.studiomanager.platform.mail.Email;
 import io.github.aaronfilson.studiomanager.platform.mail.EmailSender;
 import io.github.aaronfilson.studiomanager.platform.mail.MailProperties;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import io.github.aaronfilson.studiomanager.platform.tenancy.StudioRole;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
@@ -48,6 +49,7 @@ class InviteEmails {
   private final EmailSender sender;
   private final URI webOrigin;
   private final Clock clock;
+  private final StudioTelemetry telemetry;
 
   InviteEmails(
       StudioInviteRepository invites,
@@ -56,7 +58,8 @@ class InviteEmails {
       AccountDirectory accounts,
       EmailSender sender,
       MailProperties mail,
-      Clock clock) {
+      Clock clock,
+      StudioTelemetry telemetry) {
     this.invites = invites;
     this.studios = studios;
     this.transactions = transactions;
@@ -64,6 +67,7 @@ class InviteEmails {
     this.sender = sender;
     this.webOrigin = mail.webOrigin();
     this.clock = clock;
+    this.telemetry = telemetry;
   }
 
   @Async
@@ -77,7 +81,11 @@ class InviteEmails {
     TenantContext.callAs(
         requester,
         () -> {
-          transactions.executeWithoutResult(tx -> send(request));
+          telemetry.traceOutboxDispatch(
+              "invite",
+              "InviteEmailRequested",
+              request.studioId(),
+              () -> transactions.executeWithoutResult(tx -> send(request)));
           return request;
         });
   }

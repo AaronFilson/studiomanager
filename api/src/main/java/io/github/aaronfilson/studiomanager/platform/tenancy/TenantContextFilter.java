@@ -1,5 +1,6 @@
 package io.github.aaronfilson.studiomanager.platform.tenancy;
 
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,6 +64,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
       TenantContext.callAs(
           context,
           () -> {
+            StudioTelemetry.stampActiveSpan(context);
             chain.doFilter(request, response);
             return null;
           });

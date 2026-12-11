@@ -1,6 +1,7 @@
 package io.github.aaronfilson.studiomanager.invoice;
 
 import io.github.aaronfilson.studiomanager.platform.storage.BlobStore;
+import io.github.aaronfilson.studiomanager.platform.telemetry.StudioTelemetry;
 import io.github.aaronfilson.studiomanager.platform.tenancy.SystemActor;
 import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
 import java.time.Clock;
@@ -44,6 +45,7 @@ class InvoiceReadingJob {
   private final BlobStore blobs;
   private final TransactionOperations transactions;
   private final Clock clock;
+  private final StudioTelemetry telemetry;
 
   InvoiceReadingJob(
       InvoiceRepository invoices,
@@ -52,7 +54,8 @@ class InvoiceReadingJob {
       InvoiceMatching matching,
       BlobStore blobs,
       TransactionOperations transactions,
-      Clock clock) {
+      Clock clock,
+      StudioTelemetry telemetry) {
     this.invoices = invoices;
     this.reads = reads;
     this.readers = readers;
@@ -60,6 +63,7 @@ class InvoiceReadingJob {
     this.blobs = blobs;
     this.transactions = transactions;
     this.clock = clock;
+    this.telemetry = telemetry;
   }
 
   @Async
@@ -68,7 +72,11 @@ class InvoiceReadingJob {
     TenantContext.callAs(
         TenantContext.system(SystemActor.INVOICE_READER, received.studioId()),
         () -> {
-          read(received.studioId(), received.invoiceId());
+          telemetry.traceOutboxDispatch(
+              "invoice",
+              "InvoiceReceived",
+              received.studioId(),
+              () -> read(received.studioId(), received.invoiceId()));
           return null;
         });
   }
@@ -116,25 +124,47 @@ class InvoiceReadingJob {
     if (change != null) {
       log.info("Invoice {}: the reading copy of the {}", invoiceId, change);
     }
+    record Attempt(
+        @Nullable ReaderResult result, InvoiceRead.Outcome outcome, @Nullable String note) {}
     long startedNanos = System.nanoTime();
-    ReaderResult result = null;
-    InvoiceRead.Outcome outcome;
-    String note = null;
-    try {
-      result = reader.read(copy);
-      outcome = InvoiceRead.Outcome.READ;
-    } catch (InvoiceReadException e) {
-      InvoiceFailures.log(log, reader.kind(), invoiceId, e);
-      outcome = InvoiceRead.Outcome.of(e.failure());
-      note = e.getMessage();
-    } catch (RuntimeException e) {
-      // Anything else still ends as a draft to fill in, rather than waiting for the outbox's retry
-      InvoiceFailures.logUnexpected(log, reader.kind(), invoiceId, e);
-      outcome = InvoiceRead.Outcome.UNAVAILABLE;
-      note = InvoiceFailures.UNEXPECTED;
-    }
+    Attempt attempt =
+        telemetry.traceInvoiceReaderRead(
+            reader.kind().name(),
+            "inbox",
+            studioId,
+            recordSpan -> {
+              ReaderResult readResult = null;
+              InvoiceRead.Outcome readOutcome;
+              String readNote = null;
+              Throwable failure = null;
+              try {
+                readResult = reader.read(copy);
+                readOutcome = InvoiceRead.Outcome.READ;
+              } catch (InvoiceReadException e) {
+                InvoiceFailures.log(log, reader.kind(), invoiceId, e);
+                readOutcome = InvoiceRead.Outcome.of(e.failure());
+                readNote = e.getMessage();
+                failure = e;
+              } catch (RuntimeException e) {
+                // Anything else still ends as a draft to fill in, rather than waiting for the
+                // outbox's retry
+                InvoiceFailures.logUnexpected(log, reader.kind(), invoiceId, e);
+                readOutcome = InvoiceRead.Outcome.UNAVAILABLE;
+                readNote = InvoiceFailures.UNEXPECTED;
+                failure = e;
+              }
+              ReaderResult.Usage usage = readResult == null ? null : readResult.usage();
+              recordSpan.accept(
+                  new StudioTelemetry.InvoiceReaderRecording(
+                      readOutcome.name(),
+                      usage == null ? null : usage.pages(),
+                      usage == null ? null : usage.model(),
+                      failure));
+              return new Attempt(readResult, readOutcome, readNote);
+            });
     long elapsed = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
-    persistResult(invoiceId, reader.kind(), result, note, outcome, elapsed);
+    persistResult(
+        invoiceId, reader.kind(), attempt.result(), attempt.note(), attempt.outcome(), elapsed);
   }
 
   /** Saves the draft (read, or empty with the reason), if the invoice is still waiting for it. */
