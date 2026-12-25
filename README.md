@@ -164,7 +164,7 @@ flowchart LR
   runs one invoice through all three and says why any of them didn't run
   ([ADR 18](docs/adr/0018-invoice-readers.md), [24](docs/adr/0024-platform-admin-and-live-settings.md),
   [plan 24](docs/planning/24-invoice-reading-upgrade-plan.md),
-  [published eval](docs/evals/invoice-readers.md)).
+  [eval corpus](docs/evals/invoice-readers.md)).
 - **Identity** comes from Microsoft Entra External ID; the API is a plain OAuth resource server
   ([ADR 7](docs/adr/0007-identity-with-entra-external-id.md)). A small Spring Authorization Server
   bridge adds GitHub sign-in ([ADR 20](docs/adr/0020-github-sign-in-bridge.md)) and MCP OAuth 2.1
@@ -190,16 +190,19 @@ flowchart LR
 - **CodeQL** on pushes, pull requests and weekly; **Dependabot** for updates; STRIDE
   [threat model](docs/security/threat-model.md) and [security policy](SECURITY.md).
 - **Terraform** is checked in CI (fmt, validate, `terraform test`, TFLint) and planned on PRs.
-- **ADRs** record each decision ([27 ADRs](docs/adr)).
+- **ADRs** record each decision ([28 ADRs](docs/adr)).
 - **OpenTelemetry observability:** OTLP export locally to Grafana LGTM
   (`docker compose --profile observability up -d`,
   [runbook & Tempo trace waterfalls](docs/runbooks/observability.md)) and Application Insights in
   Azure ([ADR 13](docs/adr/0013-opentelemetry-to-application-insights.md)), propagating
   `tenant.studio_id` across virtual-thread transactional outbox and invoice-reader spans.
-- **Quantitative evals & multi-replica benchmarks:** CI-gated
-  [invoice-reader evaluation](docs/evals/invoice-readers.md) across 31 documents (`13 dev` /
-  `18 test` splits, `97.5%` Claude Opus 5.5 field accuracy, `100%` discrepancy catch rate, `0`
-  silent misses, cost per 1,000 pages) and a reproducible 2-replica `k6` + PostgreSQL 18 RLS
+- **Invoice eval corpus & multi-replica benchmarks:** a CI-gated
+  [invoice-reader evaluation corpus](docs/evals/invoice-readers.md) of 31 documents with
+  hand-checked answer keys (`13 dev` / `18 test`). CI runs fixture answers in each reader's format
+  through the production mapper, checks and scorer, and pins what the checks say about every
+  document. No live reader has been scored on it yet, so there is no accuracy, latency or cost
+  figure to quote ([plan 28](docs/planning/28-prove-then-pilot-plan.md)). Also a reproducible
+  2-replica `k6` + PostgreSQL 18 RLS
   [load and contention benchmark](docs/benchmarks/load-test.md) (`48` concurrent VUs across 4
   studios: `+51.0%` throughput and `-60.6%` RLS read `p95` to `423.7 ms` after HikariCP & `Capped`
   `LIMIT N+1` tuning, `50/50` replica balance, `0` `5xx` errors).
@@ -356,8 +359,8 @@ zero HikariCP database connection held during the 2.06 s LLM call.
 ## Further reading
 
 - [Architecture case study](https://aaronfilson.github.io/case-studies/studiomanager-architecture.html)
-- [27 architecture decision records](docs/adr)
-- [Quantitative invoice-reader evaluation](docs/evals/invoice-readers.md)
+- [28 architecture decision records](docs/adr)
+- [Invoice-reader evaluation corpus and checks](docs/evals/invoice-readers.md)
 - [Multi-replica `k6` load & PostgreSQL 18 RLS benchmark](docs/benchmarks/load-test.md)
 - [Local OpenTelemetry & Grafana LGTM runbook](docs/runbooks/observability.md)
 - [Plans and research](docs/planning), including the
