@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as StudiosRouteRouteImport } from './routes/studios/route'
 import { Route as InvitesCodeRouteImport } from './routes/invites/$code'
@@ -41,6 +42,11 @@ import { Route as StudiosStudioIdPiecesPieceIdRouteImport } from './routes/studi
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -191,6 +197,7 @@ const StudiosStudioIdPiecesPieceIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/studios': typeof StudiosRouteRouteWithChildren
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/studios/$studioId': typeof StudiosStudioIdRouteRouteWithChildren
   '/invites/$code': typeof InvitesCodeRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/invites/$code': typeof InvitesCodeRoute
   '/studios': typeof StudiosIndexRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/studios': typeof StudiosRouteRouteWithChildren
+  '/account': typeof AccountRoute
   '/admin': typeof AdminRoute
   '/studios/$studioId': typeof StudiosStudioIdRouteRouteWithChildren
   '/invites/$code': typeof InvitesCodeRoute
@@ -282,6 +291,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/studios'
+    | '/account'
     | '/admin'
     | '/studios/$studioId'
     | '/invites/$code'
@@ -311,6 +321,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
     | '/admin'
     | '/invites/$code'
     | '/studios'
@@ -340,6 +351,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/studios'
+    | '/account'
     | '/admin'
     | '/studios/$studioId'
     | '/invites/$code'
@@ -371,6 +383,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   StudiosRouteRoute: typeof StudiosRouteRouteWithChildren
+  AccountRoute: typeof AccountRoute
   AdminRoute: typeof AdminRoute
   InvitesCodeRoute: typeof InvitesCodeRoute
 }
@@ -382,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -646,6 +666,7 @@ const StudiosRouteRouteWithChildren = StudiosRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   StudiosRouteRoute: StudiosRouteRouteWithChildren,
+  AccountRoute: AccountRoute,
   AdminRoute: AdminRoute,
   InvitesCodeRoute: InvitesCodeRoute,
 }

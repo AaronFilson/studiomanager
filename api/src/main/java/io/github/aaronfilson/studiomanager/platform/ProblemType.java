@@ -16,6 +16,11 @@ public enum ProblemType {
   UNAUTHENTICATED("unauthenticated", "Sign-in required"),
   /** The caller may not do this. 403. */
   FORBIDDEN("forbidden", "Not allowed"),
+  /**
+   * The caller, or the person their token acts for, has deactivated their account, and can switch
+   * it back on from their own account page (ADR 28). 403.
+   */
+  ACCOUNT_DEACTIVATED("account-deactivated", "Account deactivated"),
   /** No such thing, or not one the caller may see. 404. */
   NOT_FOUND("not-found", "Not found"),
   /** Someone else changed it since the caller last read it. Reload and try again. 409. */

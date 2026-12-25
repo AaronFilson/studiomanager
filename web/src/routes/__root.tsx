@@ -4,6 +4,7 @@ import { createRootRouteWithContext, Link, Outlet } from '@tanstack/react-router
 
 import { useAuth } from '../auth/auth';
 import { CommandPalette, triggerCommandPalette } from '../components/CommandPalette';
+import { DeactivatedAccount } from '../components/DeactivatedAccount';
 import { useHelpCenter } from '../components/HelpCenter';
 import { Icon } from '../components/Icons';
 import { DemoBanner } from '../demo/DemoBanner';
@@ -21,6 +22,7 @@ function RootLayout() {
   const { openHelp } = useHelpCenter();
   // Only people with the Platform.Admin app role see the admin page's link
   const me = useQuery({ ...getMeOptions(), enabled: auth.isAuthenticated });
+  const deactivatedAt = auth.isAuthenticated ? me.data?.account.deactivatedAt : undefined;
   return (
     <>
       <a className="skip-link" href="#main">
@@ -66,7 +68,9 @@ function RootLayout() {
                     Admin
                   </Link>
                 )}
-                <span className="header-username">{auth.user.name ?? auth.user.username}</span>
+                <Link to="/account" className="header-username" title="Your account">
+                  {auth.user.name ?? auth.user.username}
+                </Link>
                 <button type="button" onClick={() => void auth.signOut()}>
                   Sign out
                 </button>
@@ -77,7 +81,8 @@ function RootLayout() {
       </header>
       <CommandPalette />
       <main id="main" className={isWorkbench ? 'wb-container wb-main' : 'container'}>
-        <Outlet />
+        {/* A deactivated account is refused everything but itself, so no page would load (ADR 28) */}
+        {deactivatedAt ? <DeactivatedAccount deactivatedAt={deactivatedAt} /> : <Outlet />}
       </main>
     </>
   );

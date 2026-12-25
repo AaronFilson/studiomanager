@@ -220,6 +220,18 @@ export function createDemoTransport(): DemoTransport {
     if (pathname === '/api/v1/me') {
       return jsonResponse(state.me);
     }
+    // Mara is Demo Clay Co.'s only owner and it has other members, so the API would refuse her
+    // (ADR 28). The sandbox answers as the API does.
+    if (pathname === '/api/v1/me/deactivate' && method === 'POST') {
+      return problemResponse(
+        409,
+        'Conflict',
+        `You're the only owner of ${state.studio.name}. Make someone else an owner first, then deactivate.`,
+      );
+    }
+    if (pathname === '/api/v1/me/reactivate' && method === 'POST') {
+      return jsonResponse(state.me);
+    }
     if (pathname === '/api/v1/me/identities') {
       if (method === 'GET') return jsonResponse(state.identities);
       if (method === 'POST') {

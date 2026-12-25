@@ -23,6 +23,9 @@ import org.springframework.web.util.pattern.PathPatternParser;
  * <p>Runs in the security filter chain after authorization. The studio comes from the URL ({@code
  * /api/v1/studios/{studioId}/...}) and is bound only once the caller's membership is confirmed, so
  * row-level security never sees a studio the caller doesn't belong to.
+ *
+ * <p>Every way of calling the API passes through here, so this is also the one place a deactivated
+ * account is refused (ADR 28): a sign-in, an API token and an MCP token alike.
  */
 public class TenantContextFilter extends OncePerRequestFilter {
 
@@ -49,7 +52,12 @@ public class TenantContextFilter extends OncePerRequestFilter {
     TenantContext context;
     var authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication instanceof JwtAuthenticationToken jwt) {
-      TenantContext caller = TenantContext.forAccount(accounts.resolve(jwt.getToken()));
+      AccountResolver.Resolved account = accounts.resolveWithState(jwt.getToken());
+      if (account.deactivated() && !isOwnAccountRoute(request)) {
+        throw new AccountDeactivatedException(
+            "This account is deactivated. Reactivate it to carry on.");
+      }
+      TenantContext caller = TenantContext.forAccount(account.accountId());
       UUID studioId = studioIdFrom(request);
       context = studioId == null ? caller : inStudio(caller, studioId);
     } else if (authentication instanceof ApiTokenAuthentication token) {
@@ -94,6 +102,11 @@ public class TenantContextFilter extends OncePerRequestFilter {
         .ifPresent(why -> {
           throw new AccessDeniedException(why);
         });
+    // A token is never more than its person, and a deactivated person can do nothing (ADR 28)
+    if (accounts.isDeactivated(token.accountId())) {
+      throw new AccountDeactivatedException(
+          "This token's owner has deactivated their account. It works again once they reactivate.");
+    }
     TenantContext person = inStudio(TenantContext.forAccount(token.accountId()), token.studioId());
     if (!person.holds(Permission.API_TOKENS_OWN)) {
       throw new AccessDeniedException(
@@ -129,6 +142,10 @@ public class TenantContextFilter extends OncePerRequestFilter {
             .findBySubject(token.issuer(), token.subject())
             .orElseThrow(
                 () -> new AccessDeniedException("No Studio Manager account matches this token."));
+    if (accounts.isDeactivated(accountId)) {
+      throw new AccountDeactivatedException(
+          "Your Studio Manager account is deactivated. Sign in to the app and reactivate it.");
+    }
     TenantContext person = inStudio(TenantContext.forAccount(accountId), token.studioId());
     if (!person.holds(Permission.MCP_USE)) {
       throw new AccessDeniedException("Your role in this studio doesn't include the MCP server.");
@@ -177,6 +194,20 @@ public class TenantContextFilter extends OncePerRequestFilter {
   private MemberRole roleIn(UUID studioId, TenantContext caller) {
     return TenantContext.callAs(caller, () -> memberships.roleOf(caller.accountId(), studioId))
         .orElseThrow(() -> new AccessDeniedException("You are not a member of this studio."));
+  }
+
+  /**
+   * What a deactivated person can still reach: their own account, to see that it is off and to
+   * switch it back on (ADR 28). Everything else is refused, in a studio or out of one.
+   */
+  private static boolean isOwnAccountRoute(HttpServletRequest request) {
+    String path = request.getRequestURI().substring(request.getContextPath().length());
+    return switch (request.getMethod()) {
+      case "GET" -> "/api/v1/me".equals(path);
+      // Deactivating twice is harmless, so a retry isn't answered with "you're deactivated"
+      case "POST" -> "/api/v1/me/reactivate".equals(path) || "/api/v1/me/deactivate".equals(path);
+      default -> false;
+    };
   }
 
   private static @Nullable UUID studioIdFrom(HttpServletRequest request) {

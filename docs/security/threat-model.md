@@ -116,6 +116,13 @@ and 24), and MCP OAuth 2.1 with verified identity linking (ADR 26).
   - Refuses GitHub accounts without a verified primary email, keys subjects by immutable numeric ID
     (`github:<id>`), and keeps no GitHub tokens after sign-in.
   - Off in dev until its OAuth app is set up.
+- **A person can switch their own account off** (ADR 28):
+  - while it's off, `TenantContextFilter` refuses them everywhere but their own account, whether
+    they arrive by sign-in, API token or MCP token;
+  - a studio that others use can't be left with no owner able to sign in;
+  - it deletes nothing;
+  - **it is not a lock-out.** Any session already signed in as them can switch it back on, so it
+    doesn't protect a lost phone. Signing the device out at the identity provider does that.
 - **Platform admin** is an Entra app role. Its pages are refused to every studio role and to
   every token.
   - Its settings writes are also refused by the database unless the transaction is bound as an
@@ -208,4 +215,5 @@ and 24), and MCP OAuth 2.1 with verified identity linking (ADR 26).
 | Email from the Azure-managed domain | Phishing look-alikes are easier; mail lands in junk | `docs/runbooks/email-domain.md`, before the pilot |
 | No WAF in front of the API | Only the app's own checks and Azure's platform defences | Revisit at the pilot; Front Door's WAF costs money even when idle |
 | Smoke tests don't sign in | A broken sign-in flow is caught by people, not CI | External ID has no non-interactive test sign-in for this app type |
+| An account can be deactivated but not deleted | A person's name and email stay until an operator removes them by hand | Plan 29, lane S2; the app stores require it before a release |
 | Trace sampling unverified | A traffic spike could hit the log quota and hide logs | `docs/runbooks/smoke-and-load.md`, "Check trace volume" |

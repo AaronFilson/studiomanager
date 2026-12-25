@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { useAuth } from '../auth/AuthProvider';
 import { JoinWithCodeCard } from '../features/AcceptInvite';
+import { DeactivatedAccount } from '../features/Account';
 import { Body, Button, ErrorText, Loading, Screen, Title } from '../ui';
 
 /** Signs in, then opens the studio: straight away when the person belongs to just one. */
@@ -52,6 +53,15 @@ function Studios() {
       </Screen>
     );
   }
+  // Before anything opens a studio: a deactivated account is refused there (ADR 28)
+  const { deactivatedAt } = me.data.account;
+  if (deactivatedAt) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <DeactivatedAccount deactivatedAt={deactivatedAt} onSignOut={() => void auth.signOut()} />
+      </Screen>
+    );
+  }
   const [only, ...others] = me.data.memberships;
   if (only && others.length === 0 && choose !== '1') {
     return <Redirect href={`/studios/${only.studio.id}`} />;
@@ -67,6 +77,7 @@ function Studios() {
           <Button key={m.studio.id} label={m.studio.name} onPress={() => router.push(`/studios/${m.studio.id}`)} />
         ))}
         <JoinWithCodeCard onJoined={(studioId) => router.replace(`/studios/${studioId}`)} />
+        <Button label="Your account" onPress={() => router.push('/account')} />
         <Button label="Sign out" onPress={() => void auth.signOut()} />
       </ScrollView>
     </Screen>
