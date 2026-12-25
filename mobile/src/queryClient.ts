@@ -1,4 +1,4 @@
-import { hasProblemCode, isApiError } from '@studiomanager/api-client';
+import { getMeQueryKey, hasProblemCode, isApiError } from '@studiomanager/api-client';
 import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
@@ -16,6 +16,23 @@ export function createQueryClient(): QueryClient {
   queryClient.getMutationCache().subscribe((event) => {
     if (event.type === 'updated' && event.action.type === 'error' && hasProblemCode(event.action.error, 'stale-version')) {
       void queryClient.invalidateQueries();
+    }
+  });
+  // The account was deactivated somewhere else, on the web or another phone (ADR 28). Read it
+  // again, so the home screen offers to reactivate instead of opening a studio that refuses.
+  const rereadAccountWhenDeactivated = (error: unknown) => {
+    if (hasProblemCode(error, 'account-deactivated')) {
+      void queryClient.invalidateQueries({ queryKey: getMeQueryKey() });
+    }
+  };
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === 'updated' && event.action.type === 'error') {
+      rereadAccountWhenDeactivated(event.action.error);
+    }
+  });
+  queryClient.getMutationCache().subscribe((event) => {
+    if (event.type === 'updated' && event.action.type === 'error') {
+      rereadAccountWhenDeactivated(event.action.error);
     }
   });
   return queryClient;

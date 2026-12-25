@@ -13,6 +13,7 @@ import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
 import io.github.aaronfilson.studiomanager.studio.MembershipView;
 import io.github.aaronfilson.studiomanager.studio.StudioService;
 import java.net.URI;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -24,10 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
 class MeController implements AccountApi {
 
   private final AccountService accounts;
+  private final AccountDeactivation deactivation;
   private final StudioService studios;
 
-  MeController(AccountService accounts, StudioService studios) {
+  MeController(AccountService accounts, AccountDeactivation deactivation, StudioService studios) {
     this.accounts = accounts;
+    this.deactivation = deactivation;
     this.studios = studios;
   }
 
@@ -37,11 +40,36 @@ class MeController implements AccountApi {
     Account account = accounts.get(accountId);
     AccountDto accountDto =
         new AccountDto(account.id()).displayName(account.displayName()).email(account.email());
+    Instant deactivatedAt = account.deactivatedAt();
+    if (deactivatedAt != null) {
+      accountDto.deactivatedAt(deactivatedAt.atOffset(ZoneOffset.UTC));
+    }
     return ResponseEntity.ok(
         new MeDto(
                 accountDto,
                 studios.membershipsOf(accountId).stream().map(MeController::toDto).toList())
             .platformAdmin(PlatformAdmin.callerHasRole()));
+  }
+
+  @Override
+  public ResponseEntity<MeDto> deactivateMyAccount() {
+    deactivation.deactivate(requireSignedInPerson("Deactivate your account while signed in."));
+    return getMe();
+  }
+
+  @Override
+  public ResponseEntity<MeDto> reactivateMyAccount() {
+    deactivation.reactivate(requireSignedInPerson("Reactivate your account while signed in."));
+    return getMe();
+  }
+
+  /** The caller, refused when they arrive through an API token: a token is never its person. */
+  private static TenantContext requireSignedInPerson(String otherwise) {
+    TenantContext caller = TenantContext.require();
+    if (caller.viaTokenId() != null) {
+      throw new AccessDeniedException(otherwise);
+    }
+    return caller;
   }
 
   @Override

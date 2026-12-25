@@ -14,7 +14,8 @@ leave **Read** ticked, tick **Suggest changes** if you want it to propose things
 and select **Make token**. Copy the `smpat_...` value now, because it isn't shown again.
 
 The token acts as you, in this studio only. It stops working if you stop being staff, and
-you can revoke it from the same card at any time.
+you can revoke it from the same card at any time. It also stops while your account is
+deactivated, and works again, without being remade, once you reactivate it.
 
 ## 2. Add the server
 

@@ -49,8 +49,9 @@ public class StudioMembers {
   @Transactional(readOnly = true)
   public List<MemberView> list() {
     List<StudioMembership> rows = memberships.findByStudioId(boundStudio());
-    Map<UUID, String> names =
-        accounts.displayNames(rows.stream().map(StudioMembership::accountId).toList());
+    List<UUID> accountIds = rows.stream().map(StudioMembership::accountId).toList();
+    Map<UUID, String> names = accounts.displayNames(accountIds);
+    Set<UUID> deactivated = accounts.deactivated(accountIds);
     Map<UUID, String> roleNames =
         roles.findAll().stream().collect(Collectors.toMap(StoredRole::id, StoredRole::name));
     return rows.stream()
@@ -61,7 +62,8 @@ public class StudioMembers {
                 row.role(),
                 row.roleId(),
                 roleNames.getOrDefault(row.roleId(), row.role().name()),
-                row.createdAt()))
+                row.createdAt(),
+                deactivated.contains(row.accountId())))
         .sorted(
             Comparator.comparing(MemberView::role, Comparator.reverseOrder())
                 .thenComparing(

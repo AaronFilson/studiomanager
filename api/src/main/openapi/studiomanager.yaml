@@ -117,6 +117,58 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/v1/me/deactivate:
+    post:
+      tags: [account]
+      operationId: deactivateMyAccount
+      summary: Switch the signed-in account off
+      description: |
+        Deactivates the caller's own account (ADR 28). Until they reactivate it, the API refuses
+        them with the problem code `account-deactivated` everywhere except `GET /api/v1/me` and
+        reactivating: in every studio, and through every API token and MCP token they hold.
+
+        Nothing is removed. Their memberships, roles and records stay, each studio sees them marked
+        as deactivated, and studio notices wait in their inbox instead of being emailed. This is
+        not deletion.
+
+        Refused with 409 while it would leave a studio that other people use with no owner who can
+        sign in. Sign-in tokens only; never reachable with an API token or MCP token. Calling it
+        again changes nothing.
+      responses:
+        "200":
+          description: The account, now deactivated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/me/reactivate:
+    post:
+      tags: [account]
+      operationId: reactivateMyAccount
+      summary: Switch the signed-in account back on
+      description: |
+        Reactivates the caller's own account. Everything works as it did before: their studios,
+        their roles and their tokens. Sign-in tokens only. Calling it on an active account changes
+        nothing.
+      responses:
+        "200":
+          description: The account, now active.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/me/identities:
     get:
       tags: [account]
@@ -5838,6 +5890,12 @@ components:
         email:
           type: string
           description: From the token's `email` claim, when the identity provider sends one.
+        deactivatedAt:
+          type: string
+          format: date-time
+          description: |
+            When the person deactivated the account. Absent while it is active. While it is set,
+            only `GET /api/v1/me` and `POST /api/v1/me/reactivate` work.
 
     LinkedIdentity:
       type: object
@@ -6070,6 +6128,11 @@ components:
         joinedAt:
           type: string
           format: date-time
+        deactivated:
+          type: boolean
+          description: |
+            True while they have their own account deactivated. They are still a member with the
+            same role, but can't sign in, and notices aren't emailed to them, until they reactivate.
 
     BillingContact:
       type: object
@@ -10518,6 +10581,8 @@ components:
         - `invalid-input`: the request was well-formed but not acceptable, or couldn't be read (400).
         - `unauthenticated`: no valid access token (401).
         - `forbidden`: the caller may not do this (403).
+        - `account-deactivated`: the caller, or the person their token acts for, has deactivated
+          their account; they can reactivate it (403).
         - `not-found`: no such thing, or not one the caller may see (404).
         - `stale-version`: someone else changed it since the caller read it; reload and try
           again (409).
@@ -10528,6 +10593,7 @@ components:
         - invalid-input
         - unauthenticated
         - forbidden
+        - account-deactivated
         - not-found
         - stale-version
         - duplicate

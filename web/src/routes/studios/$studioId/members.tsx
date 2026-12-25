@@ -348,6 +348,17 @@ function MemberRow({
           <span className="badge">
             {member.roleName} · joined {formatDate(member.joinedAt)}
           </span>
+          {member.deactivated && (
+            <>
+              {' '}
+              <span
+                className="badge warning"
+                title="They switched their own account off. They can't sign in, and notices aren't emailed to them, until they switch it back on."
+              >
+                Account deactivated
+              </span>
+            </>
+          )}
         </div>
         {managesOwners && <OwnerControls studioId={studioId} member={member} ownerCount={ownerCount} />}
         <RolePicker studioId={studioId} member={member} roles={roles} />

@@ -1,4 +1,10 @@
-import { getStudioOptions, isApiError, listMyNotificationsOptions, useCan } from '@studiomanager/api-client';
+import {
+  getStudioOptions,
+  hasProblemCode,
+  isApiError,
+  listMyNotificationsOptions,
+  useCan,
+} from '@studiomanager/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { Redirect, router, Tabs, useLocalSearchParams } from 'expo-router';
 import { type ColorValue, Pressable, StyleSheet, Text } from 'react-native';
@@ -53,6 +59,10 @@ function StudioTabs({ studioId }: { studioId: string }) {
     );
   }
   if (studio.isError) {
+    // Switched off on another device (ADR 28): home re-reads the account and offers to reactivate
+    if (hasProblemCode(studio.error, 'account-deactivated')) {
+      return <Redirect href="/?choose=1" />;
+    }
     const noAccess = isApiError(studio.error) && studio.error.status === 403;
     return (
       <Screen edges={['top', 'bottom']}>

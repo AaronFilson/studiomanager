@@ -38,6 +38,7 @@ describe('StudioMenu', () => {
     });
     const onNavigate = jest.fn();
     const onSwitchStudio = jest.fn();
+    const onOpenAccount = jest.fn();
     const onSignOut = jest.fn();
 
     await renderWithQueries(
@@ -45,6 +46,7 @@ describe('StudioMenu', () => {
         studioId="s1"
         onNavigate={onNavigate}
         onSwitchStudio={onSwitchStudio}
+        onOpenAccount={onOpenAccount}
         onSignOut={onSignOut}
       />,
     );
@@ -64,6 +66,9 @@ describe('StudioMenu', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Switch studio' }));
     expect(onSwitchStudio).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your account' }));
+    expect(onOpenAccount).toHaveBeenCalledTimes(1);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
@@ -93,6 +98,7 @@ describe('StudioMenu', () => {
         studioId="s1"
         onNavigate={onNavigate}
         onSwitchStudio={jest.fn()}
+        onOpenAccount={jest.fn()}
         onSignOut={jest.fn()}
       />,
     );

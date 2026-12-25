@@ -139,6 +139,12 @@ export type Account = {
      * From the token's `email` claim, when the identity provider sends one.
      */
     email?: string;
+    /**
+     * When the person deactivated the account. Absent while it is active. While it is set,
+     * only `GET /api/v1/me` and `POST /api/v1/me/reactivate` work.
+     *
+     */
+    deactivatedAt?: string;
 };
 
 export type LinkedIdentity = {
@@ -269,6 +275,12 @@ export type Member = {
      */
     roleName: string;
     joinedAt: string;
+    /**
+     * True while they have their own account deactivated. They are still a member with the
+     * same role, but can't sign in, and notices aren't emailed to them, until they reactivate.
+     *
+     */
+    deactivated?: boolean;
 };
 
 export type BillingContact = {
@@ -2847,6 +2859,8 @@ export type Problem = {
  * - `invalid-input`: the request was well-formed but not acceptable, or couldn't be read (400).
  * - `unauthenticated`: no valid access token (401).
  * - `forbidden`: the caller may not do this (403).
+ * - `account-deactivated`: the caller, or the person their token acts for, has deactivated
+ * their account; they can reactivate it (403).
  * - `not-found`: no such thing, or not one the caller may see (404).
  * - `stale-version`: someone else changed it since the caller read it; reload and try
  * again (409).
@@ -2855,7 +2869,7 @@ export type Problem = {
  * - `other`: anything else.
  *
  */
-export type ProblemCode = 'invalid-input' | 'unauthenticated' | 'forbidden' | 'not-found' | 'stale-version' | 'duplicate' | 'conflict' | 'other';
+export type ProblemCode = 'invalid-input' | 'unauthenticated' | 'forbidden' | 'account-deactivated' | 'not-found' | 'stale-version' | 'duplicate' | 'conflict' | 'other';
 
 export type AccessChangeList = {
     items: Array<AccessChange>;
@@ -3224,6 +3238,68 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type DeactivateMyAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/deactivate';
+};
+
+export type DeactivateMyAccountErrors = {
+    /**
+     * No valid access token.
+     */
+    401: Problem;
+    /**
+     * The caller is not a member of the studio, or lacks the role required.
+     */
+    403: Problem;
+    /**
+     * Someone else changed it at the same time. Reload and try again.
+     */
+    409: Problem;
+};
+
+export type DeactivateMyAccountError = DeactivateMyAccountErrors[keyof DeactivateMyAccountErrors];
+
+export type DeactivateMyAccountResponses = {
+    /**
+     * The account, now deactivated.
+     */
+    200: Me;
+};
+
+export type DeactivateMyAccountResponse = DeactivateMyAccountResponses[keyof DeactivateMyAccountResponses];
+
+export type ReactivateMyAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/reactivate';
+};
+
+export type ReactivateMyAccountErrors = {
+    /**
+     * No valid access token.
+     */
+    401: Problem;
+    /**
+     * The caller is not a member of the studio, or lacks the role required.
+     */
+    403: Problem;
+};
+
+export type ReactivateMyAccountError = ReactivateMyAccountErrors[keyof ReactivateMyAccountErrors];
+
+export type ReactivateMyAccountResponses = {
+    /**
+     * The account, now active.
+     */
+    200: Me;
+};
+
+export type ReactivateMyAccountResponse = ReactivateMyAccountResponses[keyof ReactivateMyAccountResponses];
 
 export type ListMyIdentitiesData = {
     body?: never;

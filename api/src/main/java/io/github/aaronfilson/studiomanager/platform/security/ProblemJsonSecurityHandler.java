@@ -1,6 +1,7 @@
 package io.github.aaronfilson.studiomanager.platform.security;
 
 import io.github.aaronfilson.studiomanager.platform.ProblemType;
+import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDeactivatedException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -104,7 +105,10 @@ final class ProblemJsonSecurityHandler implements AuthenticationEntryPoint, Acce
     write(
         request,
         response,
-        ProblemType.FORBIDDEN,
+        // Its own code, so the apps can offer to reactivate instead of saying "not allowed"
+        ex instanceof AccountDeactivatedException
+            ? ProblemType.ACCOUNT_DEACTIVATED
+            : ProblemType.FORBIDDEN,
         Objects.requireNonNullElse(ex.getMessage(), "You don't have access to this."));
   }
 
