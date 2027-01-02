@@ -22,17 +22,20 @@ export type StudioDestination =
 
 /**
  * The More / Studio hub: every screen outside the 5 main bottom tabs, strictly gated with the
- * caller's studio permissions to match the web sidebar, plus Switch studio and Sign out.
+ * caller's studio permissions to match the web sidebar, plus Switch studio, Your account and Sign
+ * out.
  */
 export function StudioMenu({
   studioId,
   onNavigate,
   onSwitchStudio,
+  onOpenAccount,
   onSignOut,
 }: {
   studioId: string;
   onNavigate: (destination: StudioDestination) => void;
   onSwitchStudio: () => void;
+  onOpenAccount: () => void;
   onSignOut: () => void;
 }) {
   const studio = useQuery(getStudioOptions({ path: { studioId } }));
@@ -114,9 +117,10 @@ export function StudioMenu({
 
       <Card>
         <SectionTitle>Account</SectionTitle>
-        <Body muted>Switch between studios or sign out on this device.</Body>
+        <Body muted>Switch between studios, see your account, or sign out on this device.</Body>
         <View style={styles.list}>
           <Button label="Switch studio" onPress={onSwitchStudio} />
+          <Button label="Your account" onPress={onOpenAccount} />
           <Button label="Sign out" onPress={onSignOut} />
         </View>
       </Card>

@@ -57,6 +57,16 @@ class AccountService implements AccountResolver {
   @Override
   @Transactional
   public UUID resolve(Jwt token) {
+    return resolveWithState(token).accountId();
+  }
+
+  /**
+   * The account, and whether its person has deactivated it (ADR 28), from the one read {@link
+   * #resolve} already makes, so the check costs a signed-in request nothing extra.
+   */
+  @Override
+  @Transactional
+  public Resolved resolveWithState(Jwt token) {
     // Read as a string: getIssuer() parses a URL, and the system issuer is a URN
     String issuer =
         Objects.requireNonNull(token.getClaimAsString("iss"), "The token has no issuer");
@@ -70,7 +80,7 @@ class AccountService implements AccountResolver {
     return accounts
         .findByIssuerAndSubject(issuer, subject)
         .filter(account -> account.hasProfile(displayName, email))
-        .map(Account::id)
+        .map(account -> new Resolved(account.id(), account.deactivatedAt() != null))
         // An upsert, not an insert, so two first requests racing each other both succeed
         .orElseGet(() ->
             jdbc.sql(
@@ -81,15 +91,57 @@ class AccountService implements AccountResolver {
                         set display_name = excluded.display_name,
                             email = excluded.email,
                             updated_at = now()
-                    returning id
+                    returning id, deactivated_at is not null as deactivated
                     """)
                 .param("id", Uuids.v7())
                 .param("issuer", issuer)
                 .param("subject", subject)
                 .param("displayName", displayName)
                 .param("email", email)
-                .query(UUID.class)
+                .query((rs, row) ->
+                    new Resolved(rs.getObject("id", UUID.class), rs.getBoolean("deactivated")))
                 .single());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isDeactivated(UUID accountId) {
+    return jdbc.sql("select deactivated_at is not null from account where id = :id")
+        .param("id", accountId)
+        .query(Boolean.class)
+        .optional()
+        .orElse(false);
+  }
+
+  /**
+   * Switches the account off (ADR 28). Nothing else changes: memberships, roles and tokens stay, so
+   * switching it back on restores everything. Doing it twice keeps the first time.
+   */
+  @Transactional
+  void deactivate(UUID accountId) {
+    jdbc.sql(
+            """
+            update account
+            set deactivated_at = :now, updated_at = :now
+            where id = :id and deactivated_at is null
+            """)
+        .param("id", accountId)
+        .param("now", clock.instant().atOffset(ZoneOffset.UTC))
+        .update();
+  }
+
+  /** Switches a deactivated account back on. An account that is already on is left as it is. */
+  @Transactional
+  void reactivate(UUID accountId) {
+    jdbc.sql(
+            """
+            update account
+            set deactivated_at = null, updated_at = :now
+            where id = :id and deactivated_at is not null
+            """)
+        .param("id", accountId)
+        .param("now", clock.instant().atOffset(ZoneOffset.UTC))
+        .update();
   }
 
   @Override

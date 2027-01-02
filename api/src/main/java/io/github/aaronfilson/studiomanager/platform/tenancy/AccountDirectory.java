@@ -2,6 +2,7 @@ package io.github.aaronfilson.studiomanager.platform.tenancy;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -19,4 +20,10 @@ public interface AccountDirectory {
    * Accounts without one are left out.
    */
   Map<UUID, String> emails(Collection<UUID> accountIds);
+
+  /**
+   * Which of those accounts their people have deactivated (ADR 28). They can't sign in until they
+   * reactivate, so a studio shows them as such, and its notices aren't emailed to them.
+   */
+  Set<UUID> deactivated(Collection<UUID> accountIds);
 }

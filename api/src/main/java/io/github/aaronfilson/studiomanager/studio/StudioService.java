@@ -4,6 +4,7 @@ import io.github.aaronfilson.studiomanager.platform.ConflictException;
 import io.github.aaronfilson.studiomanager.platform.InvalidInputException;
 import io.github.aaronfilson.studiomanager.platform.NotFoundException;
 import io.github.aaronfilson.studiomanager.platform.Uuids;
+import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import io.github.aaronfilson.studiomanager.platform.tenancy.MemberRole;
 import io.github.aaronfilson.studiomanager.platform.tenancy.Permission;
 import io.github.aaronfilson.studiomanager.platform.tenancy.RolePermissions;
@@ -13,6 +14,7 @@ import io.github.aaronfilson.studiomanager.platform.tenancy.TenantContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +48,7 @@ public class StudioService {
   private final RolePermissions rolePermissions;
   private final AccessChangeLog changeLog;
   private final ApplicationEventPublisher events;
+  private final AccountDirectory accounts;
 
   StudioService(
       StudioRepository studios,
@@ -57,7 +60,9 @@ public class StudioService {
       StoredRoleRepository roles,
       RolePermissions rolePermissions,
       AccessChangeLog changeLog,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      AccountDirectory accounts) {
+    this.accounts = accounts;
     this.studios = studios;
     this.memberships = memberships;
     this.transactions = transactions;
@@ -171,6 +176,49 @@ public class StudioService {
   }
 
   /**
+   * The names of the studios that would have no owner able to sign in if {@code caller} deactivated
+   * their account (ADR 28): those they own, that other people use, where every other owner is
+   * already deactivated or there is none. Someone alone in their studio holds nobody up.
+   *
+   * <p>Deliberately not one transaction. Each studio's members are read bound to that studio, as
+   * row-level security requires, and the tenant is fixed when a transaction begins. So two owners
+   * of one studio deactivating in the same instant could both pass. Either undoes it by signing in,
+   * which is why this doesn't take the lock {@link #removeOwner} does.
+   */
+  public List<String> studiosOnlyThisOwnerCanRun(TenantContext caller) {
+    UUID me = caller.accountId();
+    List<MembershipView> mine =
+        Objects.requireNonNull(transactions.execute(tx -> memberships.findMembershipsOf(me)));
+    List<String> names = new ArrayList<>();
+    for (MembershipView membership : mine) {
+      if (membership.role() != StudioRole.OWNER) {
+        continue;
+      }
+      UUID studioId = membership.studioId();
+      List<StudioMembership> everyone =
+          TenantContext.callAs(
+              caller.inStudio(studioId, StudioRole.OWNER),
+              () ->
+                  Objects.requireNonNull(
+                      transactions.execute(tx -> memberships.findByStudioId(studioId))));
+      List<UUID> otherOwners =
+          everyone.stream()
+              .filter(member -> member.role() == StudioRole.OWNER)
+              .map(StudioMembership::accountId)
+              .filter(owner -> !owner.equals(me))
+              .toList();
+      Set<UUID> deactivated = accounts.deactivated(otherOwners);
+      boolean othersUseIt = everyone.stream().anyMatch(member -> !member.accountId().equals(me));
+      boolean anotherOwnerCanSignIn =
+          otherOwners.stream().anyMatch(owner -> !deactivated.contains(owner));
+      if (othersUseIt && !anotherOwnerCanSignIn) {
+        names.add(membership.studioName());
+      }
+    }
+    return names;
+  }
+
+  /**
    * Makes a member of the bound studio one of its owners (plan 21, lane R8). Any owner can ({@code
    * owners.manage}); every owner is told. Making an owner an owner again changes nothing.
    */
@@ -199,8 +247,9 @@ public class StudioService {
    * Makes an owner of the bound studio staff instead. Any owner can, including of themselves
    * (stepping down), as long as another owner remains: the last owner is refused with "Add another
    * owner first", and so is a race that would leave none, because the owner rows are locked first.
-   * If they were the billing contact, the studio has none until the remaining owners pick one, and
-   * every owner is told.
+   * The owner who remains has to be able to sign in: one who has deactivated their account doesn't
+   * count (ADR 28). If they were the billing contact, the studio has none until the remaining
+   * owners pick one, and every owner is told.
    *
    * @throws ConflictException when they are the last owner
    */
@@ -216,6 +265,18 @@ public class StudioService {
     if (owners.size() == 1) {
       throw new ConflictException(
           "A studio always needs an owner, and they're the only one. Add another owner first.");
+    }
+    // An owner who has deactivated their account can't run the studio until they come back, so
+    // they don't count as the one who remains (ADR 28)
+    Set<UUID> deactivated =
+        accounts.deactivated(owners.stream().map(StudioMembership::accountId).toList());
+    boolean anotherCanSignIn =
+        owners.stream()
+            .map(StudioMembership::accountId)
+            .anyMatch(other -> !other.equals(accountId) && !deactivated.contains(other));
+    if (!anotherCanSignIn) {
+      throw new ConflictException(
+          "Every other owner has deactivated their account. Add another owner first.");
     }
     owner.changeRole(systemRole(StudioRole.STAFF));
     Studio studio = currentStudio(studioId);

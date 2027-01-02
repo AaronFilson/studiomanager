@@ -3,6 +3,7 @@ package io.github.aaronfilson.studiomanager.account;
 import io.github.aaronfilson.studiomanager.platform.tenancy.AccountDirectory;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -47,5 +48,18 @@ class AccountNames implements AccountDirectory {
         .list()
         .stream()
         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Set<UUID> deactivated(Collection<UUID> accountIds) {
+    if (accountIds.isEmpty()) {
+      return Set.of();
+    }
+    return Set.copyOf(
+        jdbc.sql("select id from account where id = any(:ids) and deactivated_at is not null")
+            .param("ids", accountIds.toArray(UUID[]::new))
+            .query((rs, row) -> rs.getObject("id", UUID.class))
+            .list());
   }
 }

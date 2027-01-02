@@ -61,7 +61,8 @@ class MemberController implements MembersApi {
                     .role(StudioRoleDto.valueOf(member.role().name()))
                     .roleId(member.roleId())
                     .roleName(member.roleName())
-                    .joinedAt(member.joinedAt().atOffset(ZoneOffset.UTC)))
+                    .joinedAt(member.joinedAt().atOffset(ZoneOffset.UTC))
+                    .deactivated(member.deactivated()))
             .toList());
   }
 

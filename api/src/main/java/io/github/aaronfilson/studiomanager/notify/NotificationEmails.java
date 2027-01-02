@@ -47,6 +47,15 @@ class NotificationEmails {
         "NotificationCreated",
         notification.studioId(),
         () -> {
+          if (!accounts.deactivated(List.of(notification.accountId())).isEmpty()) {
+            // They switched their account off (ADR 28). The notice waits in their inbox for when
+            // they come back; nothing is sent to them meanwhile.
+            log.debug(
+                "Account {} is deactivated, notification {} stays in the inbox only",
+                notification.accountId(),
+                notification.notificationId());
+            return "skipped";
+          }
           String address =
               accounts.emails(List.of(notification.accountId())).get(notification.accountId());
           if (address == null) {

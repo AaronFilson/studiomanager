@@ -459,6 +459,9 @@ function MemberCard({
       <Badge>
         {member.roleName} · joined {formatDate(member.joinedAt)}
       </Badge>
+      {member.deactivated && (
+        <Badge warning>Account deactivated: they can&apos;t sign in until they switch it back on</Badge>
+      )}
 
       {managesOwners && <OwnerControls studioId={studioId} member={member} ownerCount={ownerCount} />}
       <RolePicker studioId={studioId} member={member} roles={roles} />

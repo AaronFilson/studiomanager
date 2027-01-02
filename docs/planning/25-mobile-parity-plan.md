@@ -53,8 +53,13 @@ Both cross-branch API/package integrations are now shipped in `mobile/`:
 - Verified clean `typecheck`, `lint`, `test`, and `expo export` build in Linux CI container (`scripts/web-linux.sh`).
 
 ### Remaining (Requires Developer Accounts & Real Devices)
+
+_2026-12-22: [plan 29](29-app-store-plan.md) takes this list over. It adds what the stores require
+that isn't here, chiefly deleting an account from inside the app, and the
+[store release runbook](../runbooks/store-release.md) has the owner's steps._
+
 - [ ] Enroll in Apple Developer Program and Google Play Console.
-- [ ] Configure EAS Build profiles (`eas.json`) for preview (TestFlight / internal track) and production releases.
+- [x] Configure EAS Build profiles (`eas.json`) for preview (TestFlight / internal track) and production releases. Done 2026-12-22 (plan 29 §3), with the splash screen wired; not yet run through a real EAS build.
 - [ ] Smoke-test Entra PKCE sign-in, `studiomanager://invites/<code>` deep linking, and camera/photo uploads on physical iOS and Android devices.
 - [ ] Prepare store listing screenshots, privacy policy URL, and Entra account deletion / support URLs.
 - [ ] Evaluate push notifications (APNs / FCM) for v2 (explicitly deferred for v1; email + in-app notices only).

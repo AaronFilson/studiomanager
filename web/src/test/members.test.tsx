@@ -198,6 +198,16 @@ describe('members', () => {
       );
     }
 
+    it('marks a member who has deactivated their own account (ADR 28)', async () => {
+      serveMembers([mara, { ...jo, deactivated: true }], []);
+
+      renderApp(`/studios/${studio.id}/members`);
+
+      // Still listed, with their role and everything staff can do for them
+      expect(await screen.findByRole('button', { name: 'Make Jo an owner' })).toBeInTheDocument();
+      expect(screen.getAllByText('Account deactivated')).toHaveLength(1);
+    });
+
     it('lets an owner make a member an owner, and offers no way to remove the last owner', async () => {
       const calls: string[] = [];
       serveMembers(owners, calls);

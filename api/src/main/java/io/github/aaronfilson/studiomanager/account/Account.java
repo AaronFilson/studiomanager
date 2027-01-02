@@ -32,6 +32,8 @@ class Account {
 
   private Instant updatedAt;
 
+  private @Nullable Instant deactivatedAt;
+
   protected Account() {}
 
   UUID id() {
@@ -48,6 +50,11 @@ class Account {
 
   @Nullable String email() {
     return email;
+  }
+
+  /** When the person switched the account off, or null while it is on (ADR 28). */
+  @Nullable Instant deactivatedAt() {
+    return deactivatedAt;
   }
 
   boolean hasProfile(@Nullable String displayName, @Nullable String email) {

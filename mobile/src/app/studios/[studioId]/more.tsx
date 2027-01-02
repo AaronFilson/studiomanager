@@ -28,6 +28,7 @@ export default function MoreScreen() {
         studioId={studioId}
         onNavigate={open}
         onSwitchStudio={() => router.replace('/?choose=1')}
+        onOpenAccount={() => router.push('/account')}
         onSignOut={() => void handleSignOut()}
       />
     </Screen>
